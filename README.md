@@ -1,11 +1,11 @@
-# hexo-theme-fomalhaut · v1.0.5
+# hexo-theme-fomalhaut · v1.1.0
 
 > 一套「克隆即用」的 Hexo 卡片式博客源码。主题基于 [Butterfly 4.3.1](https://butterfly.js.org/) 深度二次开发，
 > 并把**站点配置**与**主题代码**彻底分开：改配置就能搭起自己的站，升级主题不会冲掉你自己的改动。
 
 ![hexo](https://img.shields.io/badge/Hexo-6.3.0-0e83c?style=flat-square&logo=hexo)
 ![node](https://img.shields.io/badge/Node.js-18%20%7C%2020%20%7C%2022-339933?style=flat-square&logo=nodedotjs)
-![theme](https://img.shields.io/badge/Theme-Fomalhaut%20v1.0.5-6513df?style=flat-square)
+![theme](https://img.shields.io/badge/Theme-Fomalhaut%20v1.1.0-6513df?style=flat-square)
 ![license](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)
 ![stars](https://img.shields.io/github/stars/fomalhaut1998/hexo-theme-fomalhaut?style=flat-square&logo=github&label=Stars)
 ![forks](https://img.shields.io/github/forks/fomalhaut1998/hexo-theme-fomalhaut?style=flat-square&logo=github&label=Forks)
@@ -35,6 +35,49 @@
 ---
 
 ## 更新日志
+
+### v1.1.0 — 全站性能深度优化与旅行者号整页重做（2026-12-11）
+
+这一版主打「加载更快、运行更顺」：移除 jQuery、图标与字体自托管、美化面板 / 搜索 / AI 助手改按需加载、入场动画换原生 IntersectionObserver；天文星图重做成 Three.js 整页 3D 交互页；侧栏欢迎语 IP 定位多级兜底；另有一批移动端与评论区细节修复。**配置项相比 v1.0.x 无破坏性变更。**
+
+**全站性能优化**
+
+- 移除 jQuery：导航 / 光标 / 阅读进度等模块全部迁到原生 DOM；
+- 图标自托管：4 个 iconfont CDN 包合并成按需精灵图 `js/iconfont-sprite.min.js`；FontAwesome 改本地 `css/fa6-all.min.css`；
+- 字体本地分包：霞鹜文楷 Screen 按 unicode-range 切成 89 片 woff2（`source/fonts/lxgw-screen/`，OFL 许可），首屏只预加载首页用到的 2 片；
+- 按需加载：美化面板 `settings-lazy.js`（点开才加载 Winbox 与字体/背景模块）、AI 助手 `ai-chat-lazy.js`（点按钮才加载本体）、搜索悬停/聚焦预取；
+- 入场动画：`reveal.js`（原生 IntersectionObserver）替代 wow.js + animate.css，`wowjs.enable` 默认 false；
+- 非关键 CSS 改 `media="print" onload` 异步加载，移动端专属样式只在窄屏加载；
+- Pace 进度条关掉导致「加载完还卡 2–6 秒」的监听项（`paceOptions` + `pace-pjax.js`）；
+- 新增构建期脚本 `scripts/perf-lazy-assets.js`（脚本补 defer、GitHub 日历按需、小脚本内联、轮播与翻页补无障碍属性）；gulp 新增 cssnano 现代 CSS 压缩；Vercel 加全站安全响应头与字体长缓存。
+
+**旅行者号整页重做**（`source/box/astronomy/`）
+
+- 原 iframe 单页改为整页 3D 交互页：自托管 Three.js（MIT 许可附 `lib/THREE-LICENSE.txt`）+ `voyager-3d.js` 探测器模型与飞行轨迹；`voyager.html` 保留为重定向入口，旧链接不断。
+
+**侧栏欢迎语 IP 定位多级兜底**（`modules/nav.js` + `api/ip-location.js`）
+
+- 新增同源 `/api/ip-location` 服务端定位函数（Vercel / Cloudflare 双实现，多源兜底 + 缓存 + 限流）；服务端不可用时降级浏览器定位，全失败给通用问候语，不再卡在「加载中」；本地 `hexo server` 由 `scripts/dev-api-proxy.js` 提供同一套 API（含 AI 代理）。
+
+**移动端与评论区细节**
+
+- 新增 `css/mobile-home-polish.css`（首页卡片 meta 与窄屏排版精修）；抽屉菜单无障碍改进；
+- 评论表情面板支持连点不收起（`twikoo-owo-keep-open.js`），手机端表情面板重排，标签胶囊 / 评论头部 / 评论框提示等窄屏细节修复。
+
+**其他功能与修复**
+
+- 网站统计页改读同源静态 `census-data.json`（不再把百度统计 token 暴露到前端；仓库带演示数据与 `update-census` / `publish-census` 可复现脚本，环境变量驱动、不含密钥）；
+- 「旧时光」时间轴分页改版；日历日出日落 / 日夜判断补时区守卫；
+- 页脚计时器改一次建 DOM 骨架、每秒只更新文本；徽章补宽高与 `rel="noopener"` 防布局抖动；
+- Service Worker 放行 `/api/`、版本比对只看首页哈希（防 PJAX 切页误清缓存）；
+- AI 助手注入改构建期生成 `/js/ai-chat-config.js` + 懒加载入口，不再每页内联大段配置；
+- 设置面板 Winbox 修复最大化样式残留：关闭窗口即清理注入的 `div#meihuaBox` 满宽样式，重开不再错位右移 / 缩不小（`settings.js`，新增 `winbox-lifecycle` 回归）。
+
+**回归脚本 14 → 23 个**（`tools/tests/`）：新增无障碍/SEO、统计页、Pace 配置、性能优化第一/二层、批量回归修复、轮播布局、时间轴分页、Winbox 生命周期 9 个脚本。
+
+**版本号**：根 `package.json` / `package-lock.json`、`themes/fomalhaut/package.json`、主题 README、启动横幅（`welcome.js`）与页脚徽章 title 一起升到 `1.1.0`；上游 Butterfly 仍为 4.3.1。
+
+**升级提示**：覆盖 `themes/fomalhaut/` 与 `source/` 对应文件，并带上新的 `scripts/`、`api/`、`functions/`、`source/fonts/`；`inject.head` / `inject.bottom` 建议对照本仓库 `_config.fomalhaut.yml` 补齐（字体预加载、懒加载入口、Pace 配置都在里面）。
 
 ### v1.0.5 — 日夜自动模式与一批动效修复（2026-10-18）
 
@@ -324,7 +367,7 @@ v1.0.0 是一次结构性重写，主要变化：
 | 网站统计页 | `source/site/census/` + `source/js/census.js` | 图表看板，配色由主题色派生 |
 | 时间线归档 | `source/site/time/` + `source/js/timeline-archive.js` | 用时间线标签写站史 / 里程碑 |
 | 网址导航 | `source/box/nav/` | 圆形头像小卡式导航，纯 CSS 计数器 |
-| 天文星图 | `source/box/astronomy/voyager.html` | 独立完整页面，用 iframe 引入，`skip_render` 不参与渲染 |
+| 天文星图 | `source/box/astronomy/`（`index.html` + `voyager-3d.js`） | 自托管 Three.js 整页 3D 交互星图，`skip_render` 不参与渲染；`voyager.html` 保留为重定向入口 |
 | PWA + Service Worker | `themes/fomalhaut/source/sw.js` | 离线预缓存 + 请求分流 |
 | 多平台部署 | `vercel.json`、`functions/`、`tools/deploy-vercel.js` | Vercel / Cloudflare Pages 两种方式（要用 GitHub Actions 见「十二、部署」） |
 
@@ -376,6 +419,8 @@ npx hexo server      # 打开 http://localhost:4000
 ```
 
 改 `source/` 下的内容与 CSS 会自动重新渲染；**改 `themes/` 下的 `.pug` 模板需要重启 server**（Hexo 只在启动时读模板）。
+
+本地预览时 `scripts/dev-api-proxy.js` 会自动提供 `/api/chat/completions`（AI 助手）与 `/api/ip-location`（欢迎语定位），无需部署云函数。
 
 ### 3. 改成你自己的站点（关键三步）
 
@@ -481,9 +526,10 @@ npx hexo clean && npx hexo generate && npx gulp
 ├─ vercel.json                 Vercel 函数配置（用 Vercel 部署时才需要）
 ├─ scaffolds/                  新建文章/页面的模板
 ├─ scripts/                    ★ 站点级 Hexo 插件（构建期生效）
-├─ api/        Vercel 云函数（AI 代理）
+├─ api/        Vercel 云函数（AI 代理 + IP 定位）
 ├─ functions/  Cloudflare Pages 函数（同一份逻辑）
-├─ tools/      本地脚本（一键部署 Vercel）+ tools/tests/ 回归脚本
+├─ source/fonts/               本地分包字体（霞鹜文楷 Screen，OFL 许可）
+├─ tools/      本地脚本（一键部署 Vercel、百度统计快照更新 / 发布）+ tools/tests/ 回归脚本
 ├─ .github/dependabot.yml        依赖自动更新（Dependabot）配置
 ├─ repoPic/                    README 用图（不参与构建）
 ├─ source/                     ★ 站点内容
@@ -513,10 +559,12 @@ npx hexo clean && npx hexo generate && npx gulp
 | `avatar-glow.css` | 侧栏头像呼吸灯（颜色跟随主题色） | 全站侧栏生效 |
 | `census.css` | 网站统计页看板排版 | 只由 `/site/census/` 页面 `<link>` 引入 |
 | `coin.css` | 投币按钮样式 | 文章底部「投喂」区 |
+| `fa6-all.min.css` | FontAwesome 6 自托管样式（补 font-display:swap，字体文件仍走公共 CDN） | 由 `CDN.fontawesomeV6` 指向本地 |
 | `gitcalendar.css` | GitHub 贡献日历底色与格子 | `#git_container`，配 `js/gitcalendar.js` |
 | `kslink.css` | 友人帐「快速申请」按钮 | `/social/link/` |
 | `paperclip.css` | 侧栏作者卡的细长回形针装饰（内联 SVG，白天蓝白高光 / 夜间冰蓝夜光） | 由 `inject.head` 引入，只影响电脑端侧栏作者卡 |
 | `mobile-drawer.css` | 手机端抽屉菜单改版（面板/字标/头像/菜单/遮罩/入场动效 13 小节） | 窄屏自动生效 |
+| `mobile-home-polish.css` | 手机端首页精修（卡片 meta、窄屏排版），只在 ≤768px 加载 | 由 `inject.head` 以 `media="(max-width:768px)"` 引入 |
 | `navigation.css` | 顶栏导航改版（44×44px 触控区、磨砂按能力降级、站名光晕不裁切、按钮 hover 对齐） | 由 `_config.fomalhaut.yml` 的 `inject.head` 引入，配 `?v=` 缓存戳 |
 | `site-inject.css` | 站点注入样式合集（横幅公告、PC 浅色主题、侧栏加宽、列表分页、面包屑、小站资讯卡、aplayer 音量条、页脚隐藏本站项等） | 由 `_config.fomalhaut.yml` 的 `inject.head` 以 `<link>` 引入 |
 | `stats.css` | 文章统计页图表排版 | 只由 `/tags/` 页生效 |
@@ -532,7 +580,7 @@ npx hexo clean && npx hexo generate && npx gulp
 | --- | --- |
 | `fomal.js` | 站点主引导（105 行）。定义全局 `window.__fomal`，控制台执行 `__fomal.check()` 可自检各模块是否加载成功 |
 | `modules/reading.js` | 阅读进度条 + FPS 检测（左下角那个 FPS 数字） |
-| `modules/nav.js` | 导航栏吸顶、首屏欢迎语、侧栏「欢迎信息」卡片（腾讯位置服务）、分享按钮、「随便逛逛」 |
+| `modules/nav.js` | 导航栏吸顶、首屏欢迎语、侧栏「欢迎信息」卡片（`/api/ip-location` 服务端定位 → 浏览器定位 → 通用问候语三级兜底）、分享按钮、「随便逛逛」 |
 | `modules/console-art.js` | 控制台字符画与版权署名 |
 | `modules/effects.js` | 页面装饰特效：星空 / 表情放大（雪花已拆到 `modules/snow.js`） |
 | `modules/snow.js` | 雪花特效：两张预渲染雪片按大小 / 透明度 / 速度分层下落，厚度随视口 14–30px；深色 / 后台 / 手机 / 减少动态都暂停 |
@@ -557,7 +605,7 @@ npx hexo clean && npx hexo generate && npx gulp
 | `festival.js` | 节日提醒通知卡片（25 个节日集中成一张表） |
 | `celebrate.js` | 全屏礼炮 / 烟花（只在喜庆节日被 `festival.js` 动态插入） |
 | `author-status.js` | 侧栏个人信息卡右上角状态胶囊（按时间与节假日切换） |
-| `census.js` | 网站统计页图表数据（百度统计 API） |
+| `census.js` | 网站统计页图表数据（读同源静态 `census-data.json`，加载失败有兜底提示） |
 | `stats.js` | 文章统计页增强 |
 | `gitcalendar.js` | GitHub 贡献日历渲染 |
 | `timeline-archive.js` | 「旧时光」页时间轴行为层 |
@@ -568,7 +616,8 @@ npx hexo clean && npx hexo generate && npx gulp
 | `coin.js` | 投币音效与动画 |
 | `footer-music.js` | 页脚「猜你想看」补一条「听点音乐」→ `/life/music/` |
 | `51la.js` | 51LA 统计与灵雀监控初始化 |
-| `jquery.min.js` / `winbox.bundle.min.js` | 第三方库 |
+| `iconfont-sprite.min.js` | 自托管图标精灵图（55 个按需图标，替代 4 个 iconfont CDN 包） |
+| `jquery.min.js` / `winbox.bundle.min.js` | 第三方库（jQuery 已不再默认加载；Winbox 由 `settings-lazy.js` 按需加载） |
 
 **`source/js/inject/`**（由 `_config.fomalhaut.yml` 的 `inject.head` / `inject.bottom` 以 `<script>` 引入）
 
@@ -586,15 +635,22 @@ npx hexo clean && npx hexo generate && npx gulp
 | `pc-local-link.js` | 版权卡「文章链接」显示当前访问域名（而不是写死主域名） |
 | `right-menu-state-boot.js` | 侧栏「右键模式」按钮的状态同步 |
 | `ft-ad-extra.js` | 页脚友链补一个「广告位招租」（靠 `a[title="广告位招租"]` 存在才生效） |
+| `ai-chat-lazy.js` | AI 助手懒加载入口：点按钮才加载 `ai-chat.js` 本体 |
+| `settings-lazy.js` | 美化面板懒加载入口：点开才串行加载 Winbox + 字体/背景模块 + `settings.js` |
+| `reveal.js` | 入场动画（原生 IntersectionObserver，替代 wow.js + animate.css） |
+| `pace-pjax.js` | Pace 进度条与 PJAX 联动、首屏超时收口（配合内联 `paceOptions`） |
+| `twikoo-owo-keep-open.js` | 评论表情面板连点不收起（document 冒泡补 `.OwO-open`） |
 
 ### 7.4 `scripts/` —— 站点级 Hexo 插件（构建期跑）
 
 | 文件 | 负责的功能 |
 | --- | --- |
-| `ai-chat-inject.js` | 往每个页面 `</body>` 前注入 `window.AI_CHAT_CONFIG` 与 `/js/ai-chat.js` |
+| `ai-chat-inject.js` | 构建期生成 `/js/ai-chat-config.js`，往每个页面注入懒加载入口指针（不再每页内联大段配置） |
+| `dev-api-proxy.js` | `hexo server` 本地 API 中间件：`/api/chat/completions`（AI 代理）+ `/api/ip-location`（回环 IP 服务端探测归属地），不写入 public |
 | `archive-index.js` | 给归档页 `</head>` 前插一段 `ar-index` JSON（全站每篇的标题/路径/日期/分类/字数/阅读分钟），供归档页卡片显示分类与阅读时长 |
 | `gallery-pager.js` | 相册自动分页（生成 `/box/gallery/wallpaper/p2.html` 这类分页） |
 | `magnet-local-links.js` | 修 `hexo-magnet-fomal` 首页小冰磁贴跳到外站的问题 |
+| `perf-lazy-assets.js` | 构建期性能与无障碍补丁：轮播脚本补 defer、GitHub 日历按需、小脚本内联、轮播链接改标准 href + aria、翻页 aria-label |
 | `post-copyright-local-link.js` | 修文章版权卡「文章链接」写死主域名的问题 |
 | `sticky-post.js` | 正文标记置顶（`sticky: true` → 首页置顶角标） |
 | `swiper-lazyload-fix.js` | 修首页轮播在 pjax 往返后懒加载失效 |
@@ -622,8 +678,16 @@ npx hexo clean && npx hexo generate && npx gulp
 | `ripple.test.cjs` | 涟漪同时存在上限、节点回收与非主键忽略 |
 | `navigation.test.cjs` | 导航触控区尺寸、磨砂降级条件与站名溢出规则 |
 | `daynight-boot.test.cjs` | 日夜首屏预置：站点旋钮与运行期 `setConfig`、手动选择优先与过期清理、8 小时自动切换是否听总开关 |
+| `a11y-seo-bp.test.cjs` | 无障碍 / SEO / 最佳实践「零影响」优化（aria、焦点、meta） |
+| `census.test.cjs` | 统计页静态数据加载、字段校验与失败兜底 |
+| `pace-config.test.cjs` | `paceOptions` 注入顺序与选项、PJAX 联动与首屏超时收口 |
+| `perf-tier1.test.cjs` | 性能第一层：字体分包、解除脚本阻塞、现代 CSS 压缩、preconnect 精简、ip-location 缓存优先 |
+| `perf-tier2.test.cjs` | 性能第二层：星空 Canvas 零回流 + 30fps 节流、背景淡入提速、ping-route 可见时触发 |
+| `regression-fixes.test.cjs` | 批量回归修复（页脚计时器、欢迎语、日历等） |
+| `swiper-layout.test.cjs` | 轮播 CSS 异步晚到 / 容器宽度变化时不再把当前页挤到边缘 |
+| `timeline-archive.test.cjs` | 时间轴均衡分页、页码窗口、年份筛选、hash 深链与 PJAX 重建不泄漏监听 |
 
-跑法：`node --test "tools/tests/*.test.cjs"`（14 个脚本；部分脚本支持用环境变量指向 `bak/` 里的基线做前后对比）。
+跑法：`node --test "tools/tests/*.test.cjs"`（23 个脚本；部分脚本支持用环境变量指向 `bak/` 里的基线做前后对比）。
 
 ### 7.6 `themes/fomalhaut/` —— 主题本体
 
@@ -851,14 +915,24 @@ new LingQue.Monitor().init({ id: "YOUR_LINGQUE_ID", sendSpaPv: true });
 
 #### ④ 网站统计页 `/site/census/`（图表看板）
 
-这一页用百度统计的开放 API 拉数据，配置在 `source/js/census.js`：
+这一页读**同源静态数据文件** `source/census-data.json`（不再在浏览器里调百度统计 API，token 不会暴露到前端）。仓库自带一份演示数据，换成你自己的即可：
 
-```js
-var start_date = '20200101'                     // 统计开始日期
-var access_token = 'YOUR_BAIDU_ACCESS_TOKEN'    // 百度统计 access_token（30 天有效）
-var site_id = 'YOUR_BAIDU_SITE_ID'              // 站点 ID
-// 刷新 token 的接口见文件第 4 行注释
+```jsonc
+{
+  "version": 1,
+  "source": "demo",            // 数据来源标记，随便写
+  "siteId": "00000000",
+  "metrics": "pv_count",
+  "startDate": "20260101",     // YYYYMMDD
+  "endDate": "20261201",
+  "updatedAt": "2026-12-01T00:00:00+08:00",   // 页面上「数据更新于」读它
+  "district": [ { "name": "广东", "value": 1200 } ],   // 省份 PV，画地图
+  "trends": { "months": ["2026-01"], "values": [320] }, // 月度趋势
+  "sources": [ { "name": "直接访问", "value": 3200 } ]  // 来源构成
+}
 ```
+
+数据可以从百度统计后台导出后自己转成这个格式，或用仓库自带的两个脚本生成：`tools/update-census.js`（拉取地域 / 趋势 / 来源三张报表 + OAuth token 自动续期，凭据走环境变量或根目录 `.baidu-tongji.json`，脚本本身不含任何密钥；跑法 `npm run update:census`）与 `tools/publish-census.js`（通过 GitHub Contents API 单文件推送 / 拉取快照，需要 `GH_TOKEN`）。定时工作流不随仓库内置，可自行配 GitHub Actions 每天运行。文件加载失败时页面会显示兜底提示，不会白屏。
 
 不想用就把 `source/site/census/` 整个目录删掉，并去掉菜单里的「网站统计」。
 
@@ -907,6 +981,8 @@ gitcalendar:
 | | 自定义 | 粘贴 HTTPS 图片链接；先预览探针再应用，失败保留旧图 |
 | | 动态壁纸 API | 收在「高级」折叠块里：每次刷新可能返回不同图片的在线接口 |
 
+> 💡 开源仓库只内置了霞鹜文楷 Screen（本地分包）与 jsDelivr 公共 CDN 的几款开源字体；面板里列出的装饰字体（筑紫A丸 / 汉仪唐美人 / 甜甜圈海报）与部分代码字体因版权或体积原因未随仓库分发，点选时会优雅回退、不写偏好。
+
 **改面板本身**：
 
 - 想改**默认值**（访客没动过面板时用什么）：改 `_config.fomalhaut.yml` 的 `font` / `theme_color` / `background` 段，以及 `source/js/inject/beauty-boot.js`；
@@ -928,13 +1004,15 @@ pangu: true           # 中英文之间自动加空格
 preloader:            # 首屏加载动画
   enable: false
   source: 1           # 1~10，对应 themes/fomalhaut/layout/includes/loading/load_style/
+wowjs:
+  enable: false       # v1.1.0 起默认关闭：入场动画由 source/js/inject/reveal.js（原生 IntersectionObserver）接管
 ```
 
 ### 8.10 AI 助手
 
 #### 它是什么
 
-右侧悬浮的对话面板，能总结当前页面、解释名词。前端本体在 `source/js/ai-chat.js`，由 `scripts/ai-chat-inject.js` 自动注入到每个页面（不改主题源码）。
+右侧悬浮的对话面板，能总结当前页面、解释名词。前端本体在 `source/js/ai-chat.js`，由 `scripts/ai-chat-inject.js` 在构建期生成 `/js/ai-chat-config.js` 并注入懒加载入口（点按钮才加载本体，不改主题源码）。
 
 #### 配置项（`_config.fomalhaut.yml` 的 `ai_chat` 段）
 
@@ -966,7 +1044,7 @@ ai_chat:
 **用法 B：同源代理（公网推荐，仓库已带实现）**
 
 1. 部署平台加环境变量 `DEEPSEEK_API_KEY`（Vercel：Settings → Environment Variables；Cloudflare Pages：Settings → Environment variables）；
-2. 构建时 `scripts/ai-chat-inject.js` 会自动把前端的 `api_base` 改成 `/api`、Key 换成占位符 `via-proxy`；
+2. 构建时 `scripts/ai-chat-inject.js` 生成的配置会自动把前端的 `api_base` 指向 `/api`、Key 换成占位符 `via-proxy`；
 3. 请求打到 `api/chat/completions.js`（Vercel）或 `functions/api/chat/completions.js`（Cloudflare Pages），由它在服务端读环境变量再去请求服务商。
 
 代理函数自带：每 IP 限流、`max_tokens` 上限（`MAX_TOKENS_CAP = 8192`）、CORS 白名单。
@@ -981,6 +1059,10 @@ const DEFAULT_SUFFIXES = 'example.com'
 AI_PROXY_ORIGINS=https://your-domain.com
 AI_PROXY_ALLOW_SUFFIXES=your-domain.com
 ```
+
+#### 本地预览也能用
+
+`hexo server` 时 `scripts/dev-api-proxy.js` 会自动挂载 `/api/chat/completions` 与 `/api/ip-location`：服务端读 `DEEPSEEK_API_KEY` 环境变量或 `.ai-chat-key` 文件，行为与生产函数一致，Key 不会下发到浏览器。
 
 #### 换成别的大模型
 
@@ -1002,7 +1084,7 @@ AI_PROXY_ALLOW_SUFFIXES=your-domain.com
 | 旧时光（时间线） | `source/site/time/index.md` | `{% timeline %}` 标签 |
 | 八音盒 | `source/life/music/index.md` | Meting API + 网易云歌单 ID |
 | 小游戏 / 动画 | `source/life/games/`、`source/box/animation/` | 外链演示 |
-| 天文星图 | `source/box/astronomy/voyager.html` | 独立 HTML，`skip_render` 不参与渲染 |
+| 天文星图 | `source/box/astronomy/`（`index.html` + `voyager-3d.js` + `lib/`） | 自托管 Three.js 整页 3D 星图，`skip_render` 不参与渲染 |
 
 **友人帐怎么加人**：编辑 `source/_data/link.yml`：
 
@@ -1245,7 +1327,7 @@ npx hexo deploy            # 按 _config.yml 的 deploy 段推送
 npx vercel            # 首次会引导你关联项目
 ```
 
-仓库根目录的 `vercel.json` 已声明 AI 代理函数的超时与内存。若要用 AI 助手，在 Vercel 项目的环境变量里加 `DEEPSEEK_API_KEY`。
+仓库根目录的 `vercel.json` 已声明云函数（AI 代理 + IP 定位）的超时与内存，并带全站安全响应头与字体长缓存。若要用 AI 助手，在 Vercel 项目的环境变量里加 `DEEPSEEK_API_KEY`。
 
 ### 方案 C：Cloudflare Pages
 

@@ -15,7 +15,7 @@
   function addAd() {
     var group = document.querySelector(".ft-img-group");
     if (!group || group.getAttribute("data-ad-extra") === "1") return;
-    var ads = group.querySelectorAll('.img-group-item > a[title="广告位招租"]');
+    var ads = group.querySelectorAll('.img-group-item > [title="广告位招租"]');
     if (!ads.length) return;
     group.appendChild(ads[ads.length - 1].parentNode.cloneNode(true));
     group.setAttribute("data-ad-extra", "1");

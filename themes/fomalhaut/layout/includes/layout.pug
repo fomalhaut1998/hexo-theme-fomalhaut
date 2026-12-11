@@ -6,24 +6,6 @@
 
 doctype html
 html(lang=config.language data-theme=theme.display_mode class=htmlClassHideAside)
-  //- 注册Service Worker（本地开发环境自动注销：SW 拦截请求失败会让整片资源加载不出来）
-  script.
-    if ('serviceWorker' in navigator) {
-      var isLocalDev = ['localhost', '127.0.0.1', '0.0.0.0'].indexOf(location.hostname) !== -1
-      if (isLocalDev) {
-        navigator.serviceWorker.getRegistrations().then(function (rs) {
-          rs.forEach(function (r) { r.unregister() })
-        })
-      } else {
-        navigator.serviceWorker.register('/sw.js').then(function () {
-          if (localStorage.getItem('install') !== 'true') {
-            localStorage.setItem('install', 'true')
-            location.reload()
-          }
-        })
-      }
-    }
-
   //- 禁用f12
   //- script.
   //-   ((function() {var callbacks = [],timeLimit = 50,open = false;setInterval(loop, 1);return {addListener: function(fn) {callbacks.push(fn);},cancleListenr: function(fn) {callbacks = callbacks.filter(function(v) {return v !== fn;});}}
@@ -50,6 +32,8 @@ html(lang=config.language data-theme=theme.display_mode class=htmlClassHideAside
     if(theme.lantern.enable)
       include ./lantern.pug
   body
+    #myscoll
+    include ./custom/sun_moon.pug
     //- if theme.preloader
     if theme.preloader.enable
       !=partial('includes/loading/loading', {}, {cache: true})
@@ -125,3 +109,15 @@ html(lang=config.language data-theme=theme.display_mode class=htmlClassHideAside
     !=partial('includes/third-party/search/index', {}, {cache: true})
     !=partial('includes/rightmenu',{}, {cache:true})
     include ./additional-js.pug
+    //- 注册Service Worker（本地开发环境自动注销；线上首次安装依靠 sw.js 的 skipWaiting + clients.claim 接管，不再强制整页刷新）
+    script.
+      if ('serviceWorker' in navigator) {
+        var isLocalDev = ['localhost', '127.0.0.1', '0.0.0.0'].indexOf(location.hostname) !== -1
+        if (isLocalDev) {
+          navigator.serviceWorker.getRegistrations().then(function (rs) {
+            rs.forEach(function (r) { r.unregister() })
+          })
+        } else {
+          navigator.serviceWorker.register('/sw.js').catch(function () {})
+        }
+      }

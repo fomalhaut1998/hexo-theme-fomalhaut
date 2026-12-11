@@ -279,34 +279,65 @@
   function hm(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
 
   /* ---- 访客坐标：IP 定位 > 缓存 > 兜底 ---- */
-  var GEO_KEY = 'asideCalGeo';       // 把腾讯 IP 接口给的经纬度缓存下来，下次进站一开就有准坐标
+  var GEO_KEY = 'asideCalGeo';       // 把可信 IP 接口给的经纬度缓存下来，下次进站一开就有准坐标
+  var GEO_CACHE_VERSION = 2;         // 2026-11-22：带时区与版本校验，清掉历史代理脏缓存
+
+  function currentTz() {
+    try {
+      return (typeof Intl !== 'undefined' && Intl.DateTimeFormat)
+        ? String(Intl.DateTimeFormat().resolvedOptions().timeZone || '')
+        : '';
+    } catch (e) { return ''; }
+  }
+
+  // 没有定位时按访客时区估经度：UTC+8 → 东经 120°
+  function timezoneLng() { return -new Date().getTimezoneOffset() / 4; }
+
+  // IP/缓存坐标的经度必须落在当前浏览器时区合理范围内（标准经线西偏 ≤48°、东偏 ≤18°）
+  function isPlausibleForTz(lng) {
+    if (!isFinite(lng)) return false;
+    var tzLng = timezoneLng();
+    var diff = ((((lng - tzLng) + 180) % 360) + 360) % 360 - 180;
+    return diff >= -48 && diff <= 18;
+  }
 
   function readGeo() {
     try {
-      var raw = global.localStorage && global.localStorage.getItem(GEO_KEY);
+      var ls = global.localStorage;
+      var raw = ls && ls.getItem(GEO_KEY);
       if (!raw) return null;
       var o = JSON.parse(raw);
-      if (o && isFinite(o.lat) && isFinite(o.lng)) return { lat: +o.lat, lng: +o.lng, src: 'cache' };
+      var tz = currentTz();
+      if (!o || !isFinite(o.lat) || !isFinite(o.lng) ||
+          o.v !== GEO_CACHE_VERSION ||
+          (tz && o.tz && o.tz !== tz) ||
+          !isPlausibleForTz(+o.lng)) {
+        try { ls.removeItem(GEO_KEY); } catch (e2) { }
+        return null;
+      }
+      return { lat: +o.lat, lng: +o.lng, src: 'cache' };
     } catch (e) { }
     return null;
   }
 
   function saveGeo(o) {
     try {
-      global.localStorage && global.localStorage.setItem(GEO_KEY, JSON.stringify({ lat: o.lat, lng: o.lng }));
+      global.localStorage && global.localStorage.setItem(GEO_KEY, JSON.stringify({
+        lat: o.lat, lng: o.lng, tz: currentTz(), v: GEO_CACHE_VERSION
+      }));
     } catch (e) { }
   }
 
-  // fomal.js:81 把腾讯位置接口的结果放在全局 ipLoacation 上
+  // nav.js 把位置接口的结果放在全局 ipLoacation 上
   function geoFromIp() {
     var r = global.ipLoacation;
+    if (r && r.proxySuspect) return null;
     var loc = r && r.result && r.result.location;
-    if (loc && isFinite(loc.lat) && isFinite(loc.lng)) return { lat: +loc.lat, lng: +loc.lng, src: 'ip' };
+    if (loc && isFinite(loc.lat) && isFinite(loc.lng) && isPlausibleForTz(+loc.lng)) {
+      return { lat: +loc.lat, lng: +loc.lng, src: 'ip' };
+    }
     return null;
   }
-
-  // 没有定位时按访客时区估经度：UTC+8 → 东经 120°
-  function timezoneLng() { return -new Date().getTimezoneOffset() / 4; }
 
   function geo() {
     var fdn = sharedApi();
@@ -410,7 +441,7 @@
     return d >= t.rise && d < t.set;
   }
 
-  // 腾讯位置接口通常比本脚本晚（fomal.js 是 defer 之后才发请求），到了就重算 + 缓存坐标
+  // 位置接口通常比本脚本晚（nav.js 是 defer 之后才发请求），到了就重算 + 缓存坐标
   function watchGeo() {
     if (CONFIG.sun.latLng) return;
     var tries = 0;
@@ -420,6 +451,10 @@
       if (ip) {
         global.clearInterval(timer);
         saveGeo(ip);
+        renderAll();
+        applyDayNight();
+      } else if (global.ipLoacation && global.ipLoacation.proxySuspect) {
+        global.clearInterval(timer);
         renderAll();
         applyDayNight();
       } else if (tries >= 45) {
@@ -439,12 +474,17 @@
     }
     var g = geo();
     var s = sunTimes(d, g.lat, g.lng);
+    var sunTitle = g.src === 'config'
+      ? '按站点配置坐标估算日出日落'
+      : (g.src === 'ip' || g.src === 'cache')
+        ? '按当前位置估算日出日落'
+        : '按本机时区经度估算日出日落（未获取到直连位置或当前为代理出口）';
     var sun = s ? ('<span class="cal-rise">☀️' + hm(s.rise) + '</span>' +
       '<span class="cal-set">🌙' + hm(s.set) + '</span>') : '';
     if (!term && !sun) return '';
     return '<div class="cal-extra">' +
       (term ? '<span class="cal-extra-term">' + term + '</span>' : '') +
-      (sun ? '<span class="cal-extra-sun">' + sun + '</span>' : '') +
+      (sun ? '<span class="cal-extra-sun" title="' + sunTitle + '">' + sun + '</span>' : '') +
       '</div>';
   }
 

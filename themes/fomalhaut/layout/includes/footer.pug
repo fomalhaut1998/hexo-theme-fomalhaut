@@ -35,28 +35,36 @@
       .ft-img-group
         .img-group-item
           a(href='https://example.com/' title='本站')
-            img(src='/assets/avatar.webp' alt='')
+            img(src='/assets/avatar.webp' width='70' height='70' alt='')
+
         .img-group-item
           a(href='https://hexo.io/zh-cn/' title='Hexo')
-            img(src='https://picsum.photos/id/1036/100/100' alt='')
+            img(src='https://picsum.photos/id/1036/100/100' width='70' height='70' alt='')
+
         .img-group-item
           a(href='https://butterfly.js.org/' title='Butterfly')
-            img(src='https://picsum.photos/id/1039/100/100' alt='')
+            img(src='https://picsum.photos/id/1039/100/100' width='70' height='70' alt='')
+
         .img-group-item
           a(href='https://example.org/' title='示例站点 A')
-            img(src='https://picsum.photos/id/1018/100/100' alt='')
+            img(src='https://picsum.photos/id/1018/100/100' width='70' height='70' alt='')
+
         .img-group-item
-          a(href='javascript:void(0)' title='广告位招租')
-            img(src='https://picsum.photos/id/1044/100/100' alt='')
+          span.ft-ad-slot(title='广告位招租')
+            img(src='https://picsum.photos/id/1044/100/100' width='70' height='70' alt='')
+
         .img-group-item
-          a(href='javascript:void(0)' title='广告位招租')
-            img(src='https://picsum.photos/id/1015/100/100' alt='')
+          span.ft-ad-slot(title='广告位招租')
+            img(src='https://picsum.photos/id/1015/100/100' width='70' height='70' alt='')
+
         .img-group-item
-          a(href='javascript:void(0)' title='广告位招租')
-            img(src='https://picsum.photos/id/1016/100/100' alt='')
+          span.ft-ad-slot(title='广告位招租')
+            img(src='https://picsum.photos/id/1016/100/100' width='70' height='70' alt='')
+
         .img-group-item
-          a(href='javascript:void(0)' title='广告位招租')
-            img(src='https://picsum.photos/id/1018/100/100' alt='')
+          span.ft-ad-slot(title='广告位招租')
+            img(src='https://picsum.photos/id/1018/100/100' width='70' height='70' alt='')
+
 
   if theme.footer.owner.enable
     - var now = new Date()
@@ -86,26 +94,34 @@
     .footer_custom_text!=`${theme.footer.custom_text}`
   #workboard
   p#ghbdages
-    a.github-badge(target='_blank' href="https://hexo.io/" style='margin-inline:5px' title="博客框架为Hexo_v6.3.0")
-      img(src="https://img.shields.io/badge/Frame-Hexo-blue.svg" alt='')
-
-    a.github-badge(target='_blank' href="https://github.com/yourname/hexo-theme-fomalhaut" style='margin-inline:5px' title="主题Fomalhaut v1.0.5(基于Butterfly v4.3.1)")
-      img(src="/assets/badge/Theme-Fomalhaut-6513df.svg" alt='')
-
-    a.github-badge(target='_blank' href="https://vercel.com/" style='margin-inline:5px' title="本站采用多线部署，主线路托管于Vercel")
-      img(src="https://img.shields.io/badge/Hosted-Vercel-brightgreen.svg" alt='')
-
-    a.github-badge(target='_blank' href="https://user.51.la/" style='margin-inline:5px' title="本站数据分析得益于51la技术支持")
-      img(src="https://img.shields.io/badge/Analytics-51la-3db1eb.svg" alt='')
+    a.github-badge(target='_blank' rel='noopener' href="https://hexo.io/" style='margin-inline:5px' title="博客框架为Hexo_v6.3.0")
+      img(src="https://img.shields.io/badge/Frame-Hexo-blue.svg" width='101' height='20' alt='')
 
 
+    a.github-badge(target='_blank' rel='noopener' href="https://github.com/yourname/hexo-theme-fomalhaut" style='margin-inline:5px' title="主题Fomalhaut v1.1.0(基于Butterfly v4.3.1)")
+      img(src="/assets/badge/Theme-Fomalhaut-6513df.svg" width='133' height='20' alt='')
 
-    a.github-badge(target='_blank' href="https://npmmirror.com/" style='margin-inline:5px' title="本站使用npmmirror为部分静态资源加速")
+
+    a.github-badge(target='_blank' rel='noopener' href="https://vercel.com/" style='margin-inline:5px' title="本站采用多线部署，主线路托管于Vercel")
+      img(src="https://img.shields.io/badge/Hosted-Vercel-brightgreen.svg" width='111' height='20' alt='')
+
+
+    a.github-badge(target='_blank' rel='noopener' href="https://user.51.la/" style='margin-inline:5px' title="本站数据分析得益于51la技术支持")
+      img(src="https://img.shields.io/badge/Analytics-51la-3db1eb.svg" width='109' height='20' alt='')
+
+
+
+
+
+
+    a.github-badge(target='_blank' rel='noopener' href="https://npmmirror.com/" style='margin-inline:5px' title="本站使用npmmirror为部分静态资源加速")
       //- 源站上这枚已去掉 shields.io 模板自带的 1px 深色阴影文字（浅底深字会显重影），别换回 -fff2cc 那版
-      img(src="/assets/badge/CDN-npmmirror.svg" alt='')
+      img(src="/assets/badge/CDN-npmmirror.svg" width='121' height='20' alt='')
 
-    a.github-badge(target='_blank' href="https://github.com/" style='margin-inline:5px' title="本网站源码由Github提供存储仓库")
-      img(src="https://img.shields.io/badge/Source-GitHub-d021d6.svg" alt='')
+
+    a.github-badge(target='_blank' rel='noopener' href="https://github.com/" style='margin-inline:5px' title="本网站源码由Github提供存储仓库")
+      img(src="https://img.shields.io/badge/Source-GitHub-d021d6.svg" width='113' height='20' alt='')
+
 
     //- a.github-badge(target='_blank' href="http://creativecommons.org/licenses/by-nc-sa/4.0/" style='margin-inline:5px' title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可")
     //-   img(src="https://picsum.photos/id/1039/1200/675" alt='')

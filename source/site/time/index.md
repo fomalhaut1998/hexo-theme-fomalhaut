@@ -104,6 +104,20 @@ comments: false
 
 <!-- endtimeline -->
 
+<!-- timeline 2026-12-11 -->
+
+1. 全站性能深度优化：移除 jQuery（导航 / 光标 / 阅读进度全迁原生 DOM）；4 个 iconfont CDN 包合并成自托管精灵图 `iconfont-sprite.min.js`；FontAwesome 改本地 `fa6-all.min.css`
+2. 字体本地分包：霞鹜文楷 Screen 按 unicode-range 切成 89 片 woff2（`source/fonts/lxgw-screen/`，OFL 许可），首屏只预加载首页用到的 2 片
+3. 按需加载：美化面板 `settings-lazy.js`（点开才加载 Winbox 与字体/背景模块）、AI 助手 `ai-chat-lazy.js`（点按钮才加载本体）、搜索悬停/聚焦预取；非关键 CSS 改 `media="print" onload` 异步加载
+4. 入场动画改原生 IntersectionObserver（`reveal.js`）替代 wow.js + animate.css；Pace 进度条关掉导致「加载完还卡 2–6 秒」的监听项
+5. 旅行者号整页重做：天文星图从 iframe 单页改为整页 3D 交互页（自托管 Three.js + `voyager-3d.js` 探测器模型与飞行轨迹），`voyager.html` 保留为重定向入口
+6. 侧栏欢迎语 IP 定位三级兜底：新增同源 `/api/ip-location` 服务端定位函数（Vercel / Cloudflare 双实现），不可用时降级浏览器定位、全失败给通用问候语；本地 `hexo server` 由 `dev-api-proxy.js` 提供同一套 API
+7. 网站统计页改读同源静态 `census-data.json`，百度统计 token 不再暴露到前端；「旧时光」时间轴分页改版
+8. 移动端精修：新增 `mobile-home-polish.css`，评论表情面板支持连点不收起（`twikoo-owo-keep-open.js`），抽屉菜单无障碍改进
+9. 回归脚本从 14 个加到 22 个；主题版本升到 v1.1.0（README 更新日志、文件地图、启动横幅与页脚徽章同步更新）
+
+<!-- endtimeline -->
+
 <!-- timeline 2026-10 -->
 
 1. 全站图片与字体外链改走公共 CDN（jsDelivr），不再依赖作者自建对象存储

@@ -318,7 +318,7 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }, 200)
 
-    window.addEventListener('scroll', scrollCollect)
+    window.addEventListener('scroll', scrollCollect, { passive: true })
   }
 
   /**
@@ -451,7 +451,7 @@ document.addEventListener('DOMContentLoaded', function () {
       isToc && scrollPercent(currentTop)
       findHeadPosition(currentTop)
     }, 100)
-    window.addEventListener('scroll', tocScrollFn)
+    window.addEventListener('scroll', tocScrollFn, { passive: true })
   }
 
   /**

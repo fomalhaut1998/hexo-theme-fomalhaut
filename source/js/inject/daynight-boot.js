@@ -41,7 +41,7 @@
  *
  * 回滚：删掉 _config.fomalhaut.yml 里这两行（配置那行 + 下面这行）即可 ——
  *   - <script>window.fomalNightConfig=…</script>
- *   - <script src="/js/inject/daynight-boot.js?v=20261014-nightboot2"></script>
+ *   - <script src="/js/inject/daynight-boot.js?v=20261122-tzguard"></script>
  *   （首页行为不受影响，aside-calendar.js 自带完整实现；非首页退回主题默认的 light，
  *     也就是回到修复之前的样子。）
  * ========================================================================== */
@@ -50,6 +50,7 @@
   'use strict';
 
   var GEO_KEY = 'asideCalGeo';   // 与 aside-calendar.js 同一个缓存键
+  var GEO_CACHE_VERSION = 2;     // 2026-11-22：带时区与版本校验，清掉历史代理脏缓存
   var FALLBACK_LAT = 22.5319;    // 与 aside-calendar.js CONFIG.sun.fallbackLat 一致
   var FALLBACK_DAY_FROM = 7;     // 算不出日出日落时的兜底：早 7 点
   var FALLBACK_DAY_TO = 19;      // …到晚 7 点（与 aside-calendar.js 的 isDayNow() 一致）
@@ -115,27 +116,55 @@
   }
 
   /* ---- 坐标：站点写死 > IP 定位 > 缓存 > 兜底 ---- */
+  function currentTz() {
+    try {
+      return (typeof Intl !== 'undefined' && Intl.DateTimeFormat)
+        ? String(Intl.DateTimeFormat().resolvedOptions().timeZone || '')
+        : '';
+    } catch (e) { return ''; }
+  }
+
+  // 没有定位时按访客时区估经度：UTC+8 → 东经 120°
+  function timezoneLng() { return -new Date().getTimezoneOffset() / 4; }
+
+  // IP/缓存坐标的经度必须落在当前浏览器时区合理范围内（标准经线西偏 ≤48°、东偏 ≤18°）：
+  // 覆盖全球真实时区（含新疆喀什 -44°、黑龙江抚远 +15.1°、西班牙夏令时 -39.3°），
+  // 同时拦住代理/VPN 机房经度（如 UTC+8 下东京 +19.65°、美西 +118°、欧洲 -120°）。
+  function isPlausibleForTz(lng) {
+    if (!isFinite(lng)) return false;
+    var tzLng = timezoneLng();
+    var diff = ((((lng - tzLng) + 180) % 360) + 360) % 360 - 180;
+    return diff >= -48 && diff <= 18;
+  }
+
   function readGeo() {
     try {
       var s = store();
       var raw = s && s.getItem(GEO_KEY);
       if (!raw) return null;
       var o = JSON.parse(raw);
-      if (o && isFinite(o.lat) && isFinite(o.lng)) return { lat: +o.lat, lng: +o.lng, src: 'cache' };
+      var tz = currentTz();
+      if (!o || !isFinite(o.lat) || !isFinite(o.lng) ||
+          o.v !== GEO_CACHE_VERSION ||
+          (tz && o.tz && o.tz !== tz) ||
+          !isPlausibleForTz(+o.lng)) {
+        try { s.removeItem(GEO_KEY); } catch (e2) { }
+        return null;
+      }
+      return { lat: +o.lat, lng: +o.lng, src: 'cache' };
     } catch (e) { }
     return null;
   }
-
-  // 没有定位时按访客时区估经度：UTC+8 → 东经 120°
-  function timezoneLng() { return -new Date().getTimezoneOffset() / 4; }
 
   function geo() {
     // _config.fomalhaut.yml 里写死了坐标就用它（语义与 aside-calendar.js 的 CONFIG.sun.latLng 相同：
     // 「写了就用它」，只是现在每页都认，不再是只有首页的卡片认）
     if (CFG.latLng) return { lat: CFG.latLng[0], lng: CFG.latLng[1], src: 'config' };
-    var ip = global.ipLoacation;                 // fomal.js（defer）到位后才会有，通常比本脚本晚
-    var loc = ip && ip.result && ip.result.location;
-    if (loc && isFinite(loc.lat) && isFinite(loc.lng)) return { lat: +loc.lat, lng: +loc.lng, src: 'ip' };
+    var ip = global.ipLoacation;                 // nav.js（defer）到位后才会有，通常比本脚本晚
+    var loc = ip && !ip.proxySuspect && ip.result && ip.result.location;
+    if (loc && isFinite(loc.lat) && isFinite(loc.lng) && isPlausibleForTz(+loc.lng)) {
+      return { lat: +loc.lat, lng: +loc.lng, src: 'ip' };
+    }
     return readGeo() || { lat: FALLBACK_LAT, lng: timezoneLng(), src: 'tz' };
   }
 
@@ -216,7 +245,7 @@
   }
 
   var api = {
-    version: '20261014-nightboot2',
+    version: '20261122-tzguard',
     apply: apply,
     isDayNow: isDayNow,
     hasChoice: hasChoice,

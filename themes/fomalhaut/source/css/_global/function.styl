@@ -121,7 +121,7 @@ if hexo-config('enter_transitions')
 
   canvas:not(#ribbon-canvas),
   #web_bg
-    animation: to_show 4s
+    animation: to_show 1s
 
   #ribbon-canvas
     animation: ribbon_to_show 4s
@@ -144,15 +144,15 @@ if hexo-config('avatar.effect') == true
 
 @keyframes scroll-down-effect
   0%
-    top: 0
+    transform: translateY(0)
     opacity: .4
 
   50%
-    top: -16px
+    transform: translateY(-16px)
     opacity: 1
 
   100%
-    top: 0
+    transform: translateY(0)
     opacity: .4
 
 @keyframes header-effect

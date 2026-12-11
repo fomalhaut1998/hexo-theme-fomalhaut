@@ -1,6 +1,6 @@
 {
   "name": "hexo-theme-fomalhaut",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "private": true,
   "description": "Fomalhaut —— 基于 Butterfly 深度二次开发的 Hexo 卡片式博客主题与站点模板",
   "license": "Apache-2.0",
@@ -12,7 +12,8 @@
     "clean": "hexo clean",
     "deploy": "hexo deploy",
     "deploy:vercel": "node tools/deploy-vercel.js",
-    "server": "hexo server"
+    "server": "hexo server",
+    "update:census": "node tools/update-census.js"
   },
   "hexo": {
     "version": "6.3.0"
@@ -64,11 +65,13 @@
   "devDependencies": {
     "@babel/core": "^7.20.5",
     "@babel/preset-env": "^7.20.2",
+    "cssnano": "^8.0.10",
     "gulp-babel": "^8.0.0",
     "gulp-clean-css": "^4.3.0",
     "gulp-fontmin": "^0.7.4",
     "gulp-html-minifier-terser": "^7.1.0",
     "gulp-htmlclean": "^2.7.22",
-    "gulp-terser": "^2.1.0"
+    "gulp-terser": "^2.1.0",
+    "postcss": "^8.5.34"
   }
 }

@@ -1,0 +1,16 @@
+LXGW WenKai Screen (霞鹜文楷 Screen)
+=====================================
+本目录包含通过 cn-font-split 按 unicode-range 分包的霞鹜文楷 Screen 字体文件。
+
+字体项目：https://github.com/lxgw/LxgwWenKai-Screen
+许可证：SIL Open Font License 1.1 (OFL-1.1)
+  - 可自由使用、研究、修改和再分发，包括商业用途
+  - 再分发时必须附带本许可证文本
+  - 修改后的字体不得使用原字体名称
+
+完整 OFL 1.1 许可证文本见：https://openfontlicense.org/open-font-license-official-text/
+原始字体版权归 LXGW 所有。本目录中的 woff2 分片由 cn-font-split 工具从原始字体生成，
+字形数据未做修改，仅按 Unicode 范围切分以优化加载性能。
+
+result.css 定义了所有 @font-face 规则（font-family: LXGWScreen），
+_config.fomalhaut.yml 的 inject.head 中预加载首屏关键分片。

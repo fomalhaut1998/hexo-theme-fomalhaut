@@ -157,6 +157,7 @@ self.addEventListener('fetch', (event) => {
   let url;
   try { url = new URL(req.url); } catch (e) { return; }
   if (TARGET_HOSTS.indexOf(url.hostname) === -1) return;   // ★ 关键：非目标域名完全不介入
+  if (url.pathname.indexOf('/api/') === 0) return;          // ★ 放行同源动态接口（如 /api/ip-location、/api/chat/*），不改写到 S3
 
   const search = url.search || '';
   const path = fullpath(url.pathname, !!search);
@@ -184,14 +185,18 @@ self.addEventListener('fetch', (event) => {
       const hit = await cache.match(target);
 
       if (isHTML) {
-        /* HTML 永远回源，保证内容最新；顺带用它的哈希刷新站点版本 */
+        /* HTML 永远回源，保证内容最新；仅用首页 /index.html 的哈希作为站点版本号。
+           其他页面（文章、归档、关于页等）HTML 内容与首页天然不同，不能参与全局版本比对，
+           否则每次 PJAX 或普通跳转切换页面都会误删整个 ICDNCache 静态资源缓存。 */
         const res = await lfetch([target]);
         const buf = await res.arrayBuffer();
-        const version = hash(new TextDecoder().decode(buf));
-        const oldVersion = await db.read(VERSION_KEY);
-        if (version !== oldVersion) {
-          if (oldVersion) await caches.delete(CACHE_NAME); // 站点更新：整片资源缓存作废（首次安装无需清）
-          await db.write(VERSION_KEY, version);
+        if (path === '/index.html') {
+          const version = hash(new TextDecoder().decode(buf));
+          const oldVersion = await db.read(VERSION_KEY);
+          if (version !== oldVersion) {
+            if (oldVersion) await caches.delete(CACHE_NAME); // 站点更新：整片资源缓存作废（首次安装无需清）
+            await db.write(VERSION_KEY, version);
+          }
         }
         const out = build(buf, name);
         const fresh = await caches.open(CACHE_NAME);

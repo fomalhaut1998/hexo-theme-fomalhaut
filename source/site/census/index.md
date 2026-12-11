@@ -7,7 +7,7 @@ description: 网站访客统计看板：51LA 实时访客数据、GitHub 贡献�
 
 <script defer data-pjax src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
 <script defer data-pjax src="https://npm.elemecdn.com/echarts@4.9.0/map/js/china.js"></script>
-<script defer data-pjax src="/js/census.js"></script>
+<script defer data-pjax src="/js/census.js?v=20261208"></script>
 <link rel="stylesheet" href="/css/census.css?v=20261004">
 
 <div class="census">
@@ -81,8 +81,9 @@ description: 网站访客统计看板：51LA 实时访客数据、GitHub 贡献�
 </section>
 <div class="census-note">
 <span>📈 访客数据：<a href="https://v6.51.la/" target="_blank" rel="noopener">51LA</a></span>
-<span>🌏 地域 / 趋势 / 来源：<a href="https://tongji.baidu.com/" target="_blank" rel="noopener">百度统计</a></span>
+<span>🌏 地域 / 趋势 / 来源：<a href="https://tongji.baidu.com/" target="_blank" rel="noopener">百度统计</a><span id="census-baidu-updated"></span></span>
 <span>📊 贡献日历：<a href="https://github.com/yourname" target="_blank" rel="noopener">GitHub</a></span>
+
 </div>
 </div>
 

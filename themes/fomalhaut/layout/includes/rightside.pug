@@ -13,7 +13,7 @@ mixin rightsideItem(array)
         if darkmode.enable && darkmode.button
           //- button#darkmode(type="button" title=_p('rightside.night_mode_title'))
           //-   i.fas.fa-adjust
-          a.icon-V.hidden(onclick='switchNightMode()',  title=_p('rightside.night_mode_title'))
+          button.icon-V.hidden(type='button' onclick='switchNightMode()' title=_p('rightside.night_mode_title') aria-label=_p('rightside.night_mode_title'))
             svg(width='25', height='25', viewBox='0 0 1024 1024')
               use#modeicon(xlink:href='#icon-moon')
       //- when 'hideAside'

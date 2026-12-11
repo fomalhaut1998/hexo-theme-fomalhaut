@@ -35,7 +35,7 @@ function loadWorker() {
         if (!store.has(n)) store.set(n, new Map())
         const s = store.get(n)
         return {
-          match: async (k) => s.get(typeof k === 'string' ? k : k.url),
+          match: async (k) => { const v = s.get(typeof k === 'string' ? k : k.url); return v ? v.clone() : undefined },
           put: async (k, v) => { s.set(typeof k === 'string' ? k : k.url, v) },
         }
       },
@@ -165,4 +165,71 @@ test('普通 HTML / JS 请求仍然照常写缓存（回归保护）', async () 
   assert.ok(w.store.get(w.api.CACHE_NAME).has(S3 + '/index.html'))
   await w.fire('https://www.example.com/js/modules/shell.js?v=fresh')
   assert.ok(w.store.get(w.api.CACHE_NAME).has(S3 + '/js/modules/shell.js?v=fresh'))
+})
+
+test('同源 /api/* 动态接口完全放行，不改写到 S3', async () => {
+  const w = loadWorker()
+  for (const u of ['https://www.example.com/api/ip-location', 'https://www.example.com/api/chat/completions']) {
+    const r = await w.fire(u)
+    assert.equal(r.responded, false, u + ' 不应被 SW 拦截')
+  }
+  assert.deepEqual(w.state.calls, [])
+})
+
+test('切换文章页/归档页（HTML 内容不同）不会误清整站静态缓存；仅首页 HTML 变化时清缓存', async () => {
+  const src = fs.readFileSync(SW_PATH, 'utf8')
+  const store = new Map()
+  const bodies = new Map([
+    [S3 + '/index.html', '<html>home-v1</html>'],
+    [S3 + '/posts/demo.html', '<html>post-demo</html>'],
+    [S3 + '/archives/index.html', '<html>archives</html>'],
+    [S3 + '/css/index.css', 'body{color:#000}'],
+  ])
+  const ctx = {
+    console, setTimeout, clearTimeout, URL, TextDecoder, Response, Request, Headers, AbortController,
+    fetch: async (u) => new Response(bodies.get(String(u)) || 'X', { status: 200 }),
+    caches: {
+      open: async (n) => {
+        if (!store.has(n)) store.set(n, new Map())
+        const s = store.get(n)
+        return {
+          match: async (k) => { const v = s.get(typeof k === 'string' ? k : k.url); return v ? v.clone() : undefined },
+          put: async (k, v) => { s.set(typeof k === 'string' ? k : k.url, v) },
+        }
+      },
+      keys: async () => [...store.keys()],
+      delete: async (n) => store.delete(n),
+    },
+  }
+  ctx.globalThis = ctx; ctx.self = ctx
+  const handlers = {}
+  ctx.addEventListener = (t, f) => { handlers[t] = f }
+  ctx.skipWaiting = () => {}; ctx.clients = { claim: async () => {} }
+  vm.createContext(ctx)
+  vm.runInContext(src + '\nglobalThis.__sw = { CACHE_NAME };', ctx)
+  const { CACHE_NAME } = vm.runInContext('__sw', ctx)
+  const fire = async (u) => {
+    let p = null
+    handlers.fetch({ request: new Request(u), respondWith: (x) => { p = x } })
+    return p ? await p : null
+  }
+
+  await fire('https://www.example.com/')
+  await fire('https://www.example.com/css/index.css')
+  assert.ok(store.get(CACHE_NAME).has(S3 + '/css/index.css'))
+
+  // 切到文章页与归档页，静态缓存必须完好无损
+  await fire('https://www.example.com/posts/demo.html')
+  assert.ok(store.get(CACHE_NAME).has(S3 + '/css/index.css'), '切文章页不应清空静态缓存')
+  await fire('https://www.example.com/archives/')
+  assert.ok(store.get(CACHE_NAME).has(S3 + '/css/index.css'), '切归档页不应清空静态缓存')
+
+  // 回到首页（版本未变），静态缓存仍应保留
+  await fire('https://www.example.com/')
+  assert.ok(store.get(CACHE_NAME).has(S3 + '/css/index.css'), '首页未发版时不应清空静态缓存')
+
+  // 站点重新部署导致首页 HTML 变化 → 清空旧静态缓存
+  bodies.set(S3 + '/index.html', '<html>home-v2</html>')
+  await fire('https://www.example.com/')
+  assert.equal(store.get(CACHE_NAME).has(S3 + '/css/index.css'), false, '首页更新后应作废旧静态缓存')
 })

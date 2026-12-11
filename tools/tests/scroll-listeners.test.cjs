@@ -384,33 +384,31 @@ test('PJAX send also accepts legacy callbacks without cancel and clears globals'
   assert.equal(h.sandbox.tocScrollFn, null)
 })
 
-test('repeated actual tonav initialization keeps exactly one owned namespaced listener and unrelated identities', () => {
+test('repeated actual tonav initialization keeps exactly one owned native scroll listener and unrelated identities', () => {
   const h = harness()
-  let bareCalls = 0; let foreignCalls = 0
-  const bare = () => bareCalls++
+  let foreignCalls = 0
   const foreign = () => foreignCalls++
-  h.jq.on('scroll', bare).on('scroll.otherModule', foreign)
+  h.sandbox.addEventListener('scroll', foreign)
   h.ready(); h.complete(); h.complete(); h.sandbox.tonav(); h.sandbox.tonav()
-  assert.equal(h.jqHandlers.filter(x => x.namespace === 'fomalNavTitle').length, 1)
-  assert.equal(h.jqHandlers.length, 3)
-  assert.equal(h.jqHandlers[0].fn, bare); assert.equal(h.jqHandlers[1].fn, foreign)
+  assert.equal(h.listeners('scroll').length, 2)
+  assert.equal(h.listeners('scroll')[0], foreign)
   assert.equal(h.page.nodes['page-name'].innerText, 'Test article')
   const before = writes(h.page.nodes['name-container'], 'attribute.style').length
   h.scroll(100)
   assert.equal(writes(h.page.nodes['name-container'], 'attribute.style').length - before, 1)
-  assert.equal(bareCalls, 1); assert.equal(foreignCalls, 1)
+  assert.equal(foreignCalls, 1)
 })
 
 for (const missing of ['name-container', 'menus_items', 'page-name']) {
   test('nav early return with missing ' + missing + ' removes only its previous listener', () => {
     const h = harness()
     const foreign = () => {}
-    h.jq.on('scroll.otherModule', foreign)
+    h.sandbox.addEventListener('scroll', foreign)
     h.sandbox.tonav()
     if (missing === 'menus_items') h.page.menus.pop()
     else delete h.page.nodes[missing]
     assert.doesNotThrow(() => h.sandbox.tonav())
-    assert.deepEqual(h.jqHandlers.map(x => x.fn), [foreign])
+    assert.deepEqual(h.listeners('scroll'), [foreign])
   })
 }
 
@@ -426,5 +424,20 @@ test('nav down/up/equal direction is retained and PJAX reinit targets only new D
   assert.equal(h.page.nodes['name-container'].attributes.style, 'display:none')
   h.replacePage(); h.complete(); h.scroll(150)
   assert.equal(h.page.nodes['name-container'].attributes.style, '')
-  assert.equal(h.jqHandlers.length, 1)
+  assert.equal(h.listeners('scroll').length, 1)
+})
+
+test('homepage or duplicate site title keeps menu visible and skips redundant centered title', () => {
+  const h = harness()
+  h.sandbox.tonav()
+  assert.equal(h.listeners('scroll').length, 1)
+  h.sandbox.GLOBAL_CONFIG_SITE.isHome = true
+  h.document.title = 'Fomalhaut🥝'
+  h.sandbox.tonav()
+  assert.equal(h.listeners('scroll').length, 0)
+  assert.equal(h.page.nodes['name-container'].attributes.style, 'display:none')
+  assert.equal(h.page.menus[1].attributes.style, '')
+  assert.equal(h.page.nodes['page-name'].innerText, '')
+  h.scroll(200)
+  assert.equal(h.page.nodes['name-container'].attributes.style, 'display:none')
 })

@@ -245,7 +245,8 @@ const btf = {
         }
       })
 
-      if (!window.fancyboxRun) {
+      const bindFancybox = () => {
+        if (window.fancyboxRun || typeof Fancybox === 'undefined') return
         Fancybox.bind('[data-fancybox]', {
           Hash: false,
           Thumbs: {
@@ -253,6 +254,45 @@ const btf = {
           }
         })
         window.fancyboxRun = true
+      }
+
+      if (typeof Fancybox !== 'undefined') {
+        bindFancybox()
+      } else if (!window.__fancyboxLazyBound) {
+        window.__fancyboxLazyBound = true
+        const loadFancybox = () => {
+          if (typeof Fancybox !== 'undefined') return Promise.resolve()
+          if (window.__fancyboxPromise) return window.__fancyboxPromise
+          const url = window.__FANCYBOX_URL__
+          if (!url) return Promise.reject(new Error('Missing Fancybox URL'))
+          window.__fancyboxPromise = new Promise((resolve, reject) => {
+            const s = document.createElement('script')
+            s.src = url
+            s.async = true
+            s.onload = () => resolve()
+            s.onerror = () => {
+              if (s.parentNode) s.parentNode.removeChild(s)
+              window.__fancyboxPromise = null
+              reject(new Error('Failed to load Fancybox'))
+            }
+            ;(document.body || document.head).appendChild(s)
+          })
+          return window.__fancyboxPromise
+        }
+        document.addEventListener('click', e => {
+          if (window.fancyboxRun) return
+          const target = e.target && e.target.closest ? e.target.closest('[data-fancybox]') : null
+          if (!target) return
+          e.preventDefault()
+          e.stopPropagation()
+          loadFancybox().then(() => {
+            bindFancybox()
+            if (window.fancyboxRun) target.click()
+          }).catch(() => {
+            const href = target.getAttribute('href')
+            if (href) window.open(href, '_blank', 'noopener')
+          })
+        }, true)
       }
     }
   },

@@ -25,8 +25,7 @@ top:
     icon: icon-rili
     html: |
       <div class="cal-skeleton">日历加载中…</div>
-      <link rel="stylesheet" href="/css/aside-calendar.css?v=20261002">
-      <script src="/js/aside-calendar.js?v=20261002"></script>
+      <script defer src="/js/aside-calendar.js?v=20261122-tzguard"></script>
   - class_name: card-countdown
     id_name: aside-countdown
     name: 倒计时

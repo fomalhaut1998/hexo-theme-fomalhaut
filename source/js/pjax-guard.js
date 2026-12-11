@@ -119,11 +119,17 @@
     try { if (window.pjax && window.pjax.options) filterSelectors(window.pjax.options); } catch (e) {}
   }
 
-  installCtorGuard();
-  patchContentSanitizer();
-  patchInstance();
-  document.addEventListener('pjax:complete', function () { installCtorGuard(); patchContentSanitizer(); patchInstance(); });
-  document.addEventListener('pjax:success', function () { installCtorGuard(); patchContentSanitizer(); patchInstance(); });
+  function syncGuard() {
+    installCtorGuard();
+    patchContentSanitizer();
+    patchInstance();
+  }
+  syncGuard();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncGuard, { once: true });
+  }
+  document.addEventListener('pjax:complete', syncGuard);
+  document.addEventListener('pjax:success', syncGuard);
 
   /* 2) 遮罩兜底 */
   function endLoading(reason) {

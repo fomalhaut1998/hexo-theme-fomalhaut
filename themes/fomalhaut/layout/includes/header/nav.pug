@@ -13,7 +13,7 @@ nav#nav
         #search-button
           //- a.site-page.social-icon.search
           //-   i.fas.fa-search.fa-fw
-          a.search.faa-parent.animated-hover(title="检索站内任何你想要的信息")
+          button.search.faa-parent.animated-hover(type="button" title="检索站内任何你想要的信息" aria-label="检索站内任何你想要的信息")
             svg.faa-tada.icon(style="height:24px;width:24px;fill:currentColor;position:relative;top:6px" aria-hidden="true")
               use(xlink:href='#icon-sousuo')
             span=' '+_p('search.title')    
@@ -29,7 +29,7 @@ nav#nav
           use#modeicon(xlink:href='#icon-moon')        
         
       #toggle-menu
-        a
+        button.toggle-menu-btn(type="button" aria-label="打开导航菜单")
           i.fas.fa-bars.fa-fw
 
 

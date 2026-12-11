@@ -42,12 +42,16 @@ script.
       getScript('!{url_for(theme.asset.twikoo)}').then(runFn)
     }
 
-    if ('!{use[0]}' === 'Twikoo' || !!{lazyload}) {
-      if (!{lazyload}) btf.loadComment(document.getElementById('twikoo-wrap'), loadTwikoo)
-      else loadTwikoo()
-    } else {
-      window.loadOtherComment = () => {
-        loadTwikoo()
+    const startTwikoo = () => {
+      if ('!{use[0]}' === 'Twikoo' || !!{lazyload}) {
+        if (!{lazyload}) btf.loadComment(document.getElementById('twikoo-wrap'), loadTwikoo)
+        else loadTwikoo()
+      } else {
+        window.loadOtherComment = () => {
+          loadTwikoo()
+        }
       }
     }
+    if (typeof btf !== 'undefined') startTwikoo()
+    else document.addEventListener('DOMContentLoaded', startTwikoo, { once: true })
   })()

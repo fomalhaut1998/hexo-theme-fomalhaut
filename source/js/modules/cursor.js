@@ -53,14 +53,22 @@ function setNekoEnabled(enabled) {
   }
 }
 /* 高频输入只记录最新值；统一在下一帧先读几何、再增量写入。 */
-if (document.body.clientWidth > 992) {
+// 优先使用 window.innerWidth 避免脚本初始化阶段读取 body.clientWidth 触发强制同步回流（无 innerWidth 的单测环境自动回退）
+var nekoViewportWidth = (typeof window.innerWidth === 'number' && window.innerWidth > 0)
+  ? window.innerWidth
+  : document.body.clientWidth;
+if (nekoViewportWidth > 992) {
   var nekoState = { raf: null, geometryDirty: true, rectDirty: true, pointer: null,
     cat: null, rope: null, rect: null, info: null, top: null, setting: null, styles: new WeakMap() };
 
   function getBasicInfo() {
-    var ViewH = $(window).height();
+    var ViewH = window.innerHeight || document.documentElement.clientHeight || 0;
+    var ScrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+    // 页面在顶部时小猫咪与绳子必然隐藏（Band_H=0），无需读取 document.body.scrollHeight 避免首屏强制回流
+    if (ScrollTop <= 0.001) {
+      return { ViewH: ViewH, DocH: ViewH, ScrollTop: ScrollTop, S_V: 0, Band_H: 0 };
+    }
     var DocH = document.body.scrollHeight;
-    var ScrollTop = $(window).scrollTop();
     var S_V = Math.max(0, DocH - ViewH);
     return { ViewH: ViewH, DocH: DocH, ScrollTop: ScrollTop, S_V: S_V,
       Band_H: S_V > 0 ? Math.max(0, Math.min(100, ScrollTop / S_V * 100)) : 0 };
@@ -167,7 +175,7 @@ if (document.body.clientWidth > 992) {
   function nekoToTop() {
     if (!nekoEnabled) return;
     if (window.btf && typeof btf.scrollToDest === 'function') btf.scrollToDest(0, 500);
-    else $('html, body').animate({ scrollTop: 0 }, 500);
+    else if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   document.addEventListener('click', function (e) {
     var cat = nekoElement();
@@ -175,49 +183,55 @@ if (document.body.clientWidth > 992) {
     var r = cat.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
     var hit = document.elementFromPoint(e.clientX, e.clientY);
-    if (hit && $(hit).closest(nekoHitSelector).length) return;
+    if (hit && hit.closest && hit.closest(nekoHitSelector)) return;
     nekoToTop();
   });
-  (function ($) {
-    $.fn.nekoScroll = function (option) {
-      var setting = $.extend({ top: '0', scroWidth: '6px', z_index: 9999, zoom: 0.9,
-        borderRadius: '5px', right: '55.6px',
-        nekoImg: 'https://bu.dusays.com/2022/07/20/62d812db74be9.png' }, option);
-      if (!this.length) return this;
-      var cat = nekoElement();
-      if (!cat) {
-        cat = document.createElement('div');
-        cat.className = 'neko';
-        if (setting.nekoname) cat.id = setting.nekoname;
-        cat.setAttribute('data-msg', nekoTimeMsg());
-        this.after(cat);
-      }
-      nekoState.cat = cat;
-      nekoState.rope = this[0];
-      nekoState.setting = setting;
-      nekoState.styles = new WeakMap();
-      nekoState.top = Number.isFinite(parseFloat(cat.style.top)) ? parseFloat(cat.style.top) : null;
-      nekoState.rect = null;
-      this.css({ position: 'fixed', width: setting.scroWidth, top: setting.top,
-        'z-index': setting.z_index, 'background-color': setting.bgcolor,
-        'border-radius': setting.borderRadius, right: setting.right,
-        'background-image': '-webkit-linear-gradient(45deg, rgba(255, 255, 255, 0.1) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.1) 75%, transparent 75%, transparent)',
-        'background-size': 'contain' });
-      $(cat).css({ position: 'fixed', 'z-index': setting.z_index * 10,
-        right: setting.right, 'background-image': 'url(' + setting.nekoImg + ')' });
-      this.off('click.nekoScroll').on('click.nekoScroll', nekoToTop);
-      $(cat).off('click.nekoScroll').on('click.nekoScroll', nekoToTop);
-      if (!nekoEnabled) nekoStyle(cat, 'display', 'none');
-      nekoQueue(true, true);
-      return this;
-    };
-  })(jQuery);
-  $(document).ready(function () {
-    $('#myscoll').nekoScroll({ bgcolor: 'rgb(0 0 0 / .5)', borderRadius: '2em', zoom: 0.9 });
+  function initNekoScroll(ropeEl, option) {
+    var setting = Object.assign({ top: '0', scroWidth: '6px', z_index: 9999, zoom: 0.9,
+      borderRadius: '5px', right: '55.6px',
+      nekoImg: 'https://bu.dusays.com/2022/07/20/62d812db74be9.png' }, option || {});
+    if (!ropeEl) return;
+    var cat = nekoElement();
+    if (!cat) {
+      cat = document.createElement('div');
+      cat.className = 'neko';
+      if (setting.nekoname) cat.id = setting.nekoname;
+      cat.setAttribute('data-msg', nekoTimeMsg());
+      if (ropeEl.parentNode) ropeEl.parentNode.insertBefore(cat, ropeEl.nextSibling);
+      else if (ropeEl.parentElement) ropeEl.parentElement.appendChild(cat);
+    }
+    nekoState.cat = cat;
+    nekoState.rope = ropeEl;
+    nekoState.setting = setting;
+    nekoState.styles = new WeakMap();
+    nekoState.top = Number.isFinite(parseFloat(cat.style.top)) ? parseFloat(cat.style.top) : null;
+    nekoState.rect = null;
+    Object.assign(ropeEl.style, {
+      position: 'fixed', width: setting.scroWidth, top: setting.top,
+      zIndex: String(setting.z_index), backgroundColor: setting.bgcolor || '',
+      borderRadius: setting.borderRadius, right: setting.right,
+      backgroundImage: '-webkit-linear-gradient(45deg, rgba(255, 255, 255, 0.1) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.1) 75%, transparent 75%, transparent)',
+      backgroundSize: 'contain'
+    });
+    Object.assign(cat.style, {
+      position: 'fixed', zIndex: String(setting.z_index * 10),
+      right: setting.right, backgroundImage: 'url(' + setting.nekoImg + ')'
+    });
+    if (ropeEl.removeEventListener) ropeEl.removeEventListener('click', nekoToTop);
+    if (ropeEl.addEventListener) ropeEl.addEventListener('click', nekoToTop);
+    if (cat.removeEventListener) cat.removeEventListener('click', nekoToTop);
+    if (cat.addEventListener) cat.addEventListener('click', nekoToTop);
+    if (!nekoEnabled) nekoStyle(cat, 'display', 'none');
+    nekoQueue(true, true);
+  }
+  function bootNeko() {
+    initNekoScroll(document.querySelector('#myscoll'), { bgcolor: 'rgb(0 0 0 / .5)', borderRadius: '2em', zoom: 0.9 });
     nekoClockTick();
-  });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootNeko, { once: true });
+  else bootNeko();
   document.addEventListener('pjax:complete', function () {
-    $('#myscoll').nekoScroll(nekoState.setting || {});
+    initNekoScroll(document.querySelector('#myscoll'), nekoState.setting || { bgcolor: 'rgb(0 0 0 / .5)', borderRadius: '2em', zoom: 0.9 });
     nekoClockTick();
     nekoQueue(true, true);
   });
@@ -279,15 +293,26 @@ function insertAtCursor(myField, myValue) {
   }
 }
 
-let rmf = {};
+let rmf = { isOpen: false };
+function hideRmMask() {
+  var masks = document.getElementsByClassName('rmMask');
+  for (var i = 0; i < masks.length; i++) masks[i].style.display = 'none';
+}
 rmf.showRightMenu = function (isTrue, x = 0, y = 0) {
-  let $rightMenu = $('#rightMenu');
-  $rightMenu.css('top', x + 'px').css('left', y + 'px');
+  let rightMenu = document.getElementById('rightMenu');
+  rmf.isOpen = !!isTrue;
+  if (!rightMenu) {
+    if (!isTrue) hideRmMask();
+    return;
+  }
+  rightMenu.style.top = x + 'px';
+  rightMenu.style.left = y + 'px';
 
   if (isTrue) {
-    $rightMenu.show();
+    rightMenu.style.display = 'block';
   } else {
-    $rightMenu.hide();
+    rightMenu.style.display = 'none';
+    hideRmMask();
   }
 }
 
@@ -329,59 +354,35 @@ rmf.scrollToTop = function () {
   btf.scrollToDest(0, 500);
 }
 
-document.body.addEventListener('touchmove', function () {
-
-}, { passive: false });
+/* 移除空体 { passive: false } 的 touchmove 监听：它不拦截任何事件，却会让移动端浏览器退回主线程滚动。 */
 
 function popupMenu() {
+  function showGroup(id) {
+    var el = document.getElementById(id);
+    if (el) el.style.display = 'block';
+  }
   window.oncontextmenu = function (event) {
     // if (event.ctrlKey) return true;
 
     // 当关掉自定义右键时候直接返回
     if (mouseMode == "off") return true;
 
-    $('.rightMenu-group.hide').hide();
+    var hiddenGroups = document.querySelectorAll('.rightMenu-group.hide');
+    for (var i = 0; i < hiddenGroups.length; i++) hiddenGroups[i].style.display = 'none';
     if (document.getSelection().toString()) {
-      $('#menu-text').show();
+      showGroup('menu-text');
     }
-    if (document.getElementById('post')) {
-      $('#menu-post').show();
-    } else {
-      if (document.getElementById('page')) {
-        $('#menu-post').show();
-      }
+    if (document.getElementById('post') || document.getElementById('page')) {
+      showGroup('menu-post');
     }
-    var el = window.document.body;
-    el = event.target;
+    var el = event.target || window.document.body;
+    var linkEl = (el && el.closest) ? el.closest('a[href]') : (el && el.tagName === 'A' ? el : null);
     var a = /^(?:http(s)?:\/\/)?[\w.-]+(?:\.[\w\.-]+)+[\w\-\._~:/?#[\]@!\$&'\*\+,;=.]+$/
-    if (a.test(window.getSelection().toString()) && el.tagName != "A") {
-      $('#menu-too').show()
+    if (a.test(window.getSelection().toString()) && !linkEl) {
+      showGroup('menu-too');
     }
-    if (el.tagName == 'A') {
-      $('#menu-to').show()
-      rmf.open = function () {
-        if (el.href.indexOf("http://") == -1 && el.href.indexOf("https://") == -1 || el.href.indexOf("yisous.xyz") != -1) {
-          pjax.loadUrl(el.href)
-        }
-        else {
-          location.href = el.href
-        }
-      }
-      rmf.openWithNewTab = function () {
-        window.open(el.href);
-        // window.location.reload();
-      }
-      rmf.copyLink = function () {
-        let url = el.href
-        let txa = document.createElement("textarea");
-        txa.value = url;
-        document.body.appendChild(txa)
-        txa.select();
-        document.execCommand("Copy");
-        document.body.removeChild(txa);
-      }
-    } else if (el.tagName == 'IMG') {
-      $('#menu-img').show()
+    if (el && el.tagName == 'IMG') {
+      showGroup('menu-img');
       rmf.openWithNewTab = function () {
         window.open(el.src);
         // window.location.reload();
@@ -401,14 +402,37 @@ function popupMenu() {
       rmf.saveAs = function () {
         var a = document.createElement('a');
         var url = el.src;
-        var filename = url.split("/")[-1];
+        var filename = url.split("/").pop() || 'image';
         a.href = url;
         a.download = filename;
         a.click();
         window.URL.revokeObjectURL(url);
       }
-    } else if (el.tagName == "TEXTAREA" || el.tagName == "INPUT") {
-      $('#menu-paste').show();
+    } else if (linkEl) {
+      showGroup('menu-to');
+      rmf.open = function () {
+        if (linkEl.href.indexOf("http://") == -1 && linkEl.href.indexOf("https://") == -1 || linkEl.href.indexOf("yisous.xyz") != -1) {
+          pjax.loadUrl(linkEl.href)
+        }
+        else {
+          location.href = linkEl.href
+        }
+      }
+      rmf.openWithNewTab = function () {
+        window.open(linkEl.href);
+        // window.location.reload();
+      }
+      rmf.copyLink = function () {
+        let url = linkEl.href
+        let txa = document.createElement("textarea");
+        txa.value = url;
+        document.body.appendChild(txa)
+        txa.select();
+        document.execCommand("Copy");
+        document.body.removeChild(txa);
+      }
+    } else if (el && (el.tagName == "TEXTAREA" || el.tagName == "INPUT")) {
+      showGroup('menu-paste');
       rmf.paste = function () {
         navigator.permissions
           .query({
@@ -418,7 +442,6 @@ function popupMenu() {
             if (result.state == 'granted' || result.state == 'prompt') {
               //读取剪贴板
               navigator.clipboard.readText().then(text => {
-                // console.log(text)
                 insertAtCursor(el, text)
               })
             } else {
@@ -433,8 +456,16 @@ function popupMenu() {
     }
     let pageX = event.clientX + 10;
     let pageY = event.clientY;
-    let rmWidth = $('#rightMenu').width();
-    let rmHeight = $('#rightMenu').height();
+    var rmEl = document.getElementById('rightMenu');
+    var rmWidth = 0, rmHeight = 0;
+    if (rmEl) {
+      var prevVis = rmEl.style.visibility;
+      rmEl.style.visibility = 'hidden';
+      rmEl.style.display = 'block';
+      rmWidth = rmEl.offsetWidth;
+      rmHeight = rmEl.offsetHeight;
+      rmEl.style.visibility = prevVis;
+    }
     if (pageX + rmWidth > window.innerWidth) {
       pageX -= rmWidth + 10;
     }
@@ -442,25 +473,28 @@ function popupMenu() {
       pageY -= pageY + rmHeight - window.innerHeight;
     }
     mask = setMask();
-    // 滚动消失的代码和阅读进度有冲突，因此放到readPercent.js里面了
-    $(".rightMenu-item").click(() => {
-      $('.rmMask').attr('style', 'display: none');
-    })
-    $(window).resize(() => {
-      rmf.showRightMenu(false);
-      $('.rmMask').attr('style', 'display: none');
-    })
     mask.onclick = () => {
-      $('.rmMask').attr('style', 'display: none');
-    }
+      rmf.showRightMenu(false);
+    };
     rmf.showRightMenu(true, pageY, pageX);
-    $('.rmMask').attr('style', 'display: flex');
+    mask.style.display = 'flex';
     return false;
   };
 
-  window.addEventListener('click', function () {
-    rmf.showRightMenu(false);
-  });
+  if (!popupMenu.__bound) {
+    popupMenu.__bound = true;
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('.rightMenu-item')) {
+        hideRmMask();
+      }
+    });
+    window.addEventListener('resize', function () {
+      if (rmf.isOpen) rmf.showRightMenu(false);
+    }, { passive: true });
+    window.addEventListener('click', function () {
+      if (rmf.isOpen) rmf.showRightMenu(false);
+    });
+  }
 }
 if (!(navigator.userAgent.match(/(phone|pad|pod|iPhone|iPod|ios|iPad|Android|Mobile|BlackBerry|IEMobile|MQQBrowser|JUC|Fennec|wOSBrowser|BrowserNG|WebOS|Symbian|Windows Phone)/i))) {
   popupMenu()
@@ -686,6 +720,11 @@ class Cursor {
     if (record.type === 'attributes' && record.attributeName === 'data-msg' &&
       target.nodeType === 1 && target.classList.contains('neko')) return 0;
     const element = target.nodeType === 1 ? target : target.parentElement;
+    // 豁免高频纯装饰更新（页脚每秒计时器、首页打字机字幕、AI 对话流式文本），避免静置/打字时不断作废指针缓存
+    if (element && element.closest) {
+      if (element.closest('#workboard') && (record.type === 'characterData' || record.type === 'childList')) return 0;
+      if (element.closest('#subtitle') && (record.type === 'characterData' || record.type === 'childList')) return 0;
+    }
     const fps = element && element.closest('#fps');
     if (fps) {
       if (record.type === 'attributes' && record.attributeName === 'title' && target === fps) return 0;

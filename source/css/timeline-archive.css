@@ -28,6 +28,9 @@
  *   轨道落在左边 13px 处），390px 屏上卡片 272px → 324px。
  *   圆点位置是 right: calc(var(--tl-gap) / -2 - 5.5px) 与 gap 绑死的，改 gap 要一起看。
  * 改本文件记得把 ?v= 一起提版本，否则会吃缓存。
+ * 2026-12-06 新增前端分页与年份筛选样式：.tl-hidden 显式覆盖 display:grid、
+ *   .tl-chip 改为 <button> 并支持 .tl-chip--active、新增顶部状态条 .tl-bar 与
+ *   底部分页条 .tl-pager（桌面与 ≤768px / ≤480px 窄屏均单行不溢出）。
  * ========================================================================== */
 
 /* ── 0. 变量与容器 ───────────────────────────────────────────────────────── */
@@ -60,6 +63,12 @@
   margin: 0;
   padding: 0;
   border-left: 0;
+}
+
+/* 显式隐藏非当前页条目与年份分隔器（覆盖 .timeline-item / .tl-year 的 display:grid） */
+#article-container .timeline.tl-ready .tl-hidden,
+#article-container .timeline.tl-ready [hidden] {
+  display: none !important;
 }
 
 /* 深色模式：color-mix 的兜底值也要跟着换（不支持 color-mix 的浏览器才用得到） */
@@ -147,7 +156,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0 0 30px;
+  margin: 0 0 16px;
   padding: 0;
 }
 
@@ -163,12 +172,14 @@
   border-radius: 10px;
   background: var(--tl-card);
   color: var(--tl-ink);
+  font-family: inherit;
   font-size: .88rem;
   font-weight: 700;
   line-height: 1.5;
   text-decoration: none;
+  cursor: pointer;
   font-variant-numeric: tabular-nums;
-  transition: color .2s, border-color .2s, transform .2s, box-shadow .2s;
+  transition: color .2s, background .2s, border-color .2s, transform .2s, box-shadow .2s;
 }
 
 #article-container .timeline.tl-ready .tl-chip span {
@@ -177,7 +188,7 @@
   color: var(--tl-mute);
 }
 
-#article-container .timeline.tl-ready a.tl-chip:hover {
+#article-container .timeline.tl-ready .tl-chip:hover {
   color: var(--tl-c);
   border-color: rgba(57, 197, 187, .45);
   border-color: color-mix(in srgb, var(--tl-c) 45%, transparent);
@@ -187,24 +198,36 @@
   box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--tl-c) 70%, transparent);
 }
 
-#article-container .timeline.tl-ready a.tl-chip:hover span {
+#article-container .timeline.tl-ready .tl-chip:hover span {
   color: var(--tl-c);
 }
 
+#article-container .timeline.tl-ready .tl-chip:focus-visible,
+#article-container .timeline.tl-ready .tl-mini-btn:focus-visible,
+#article-container .timeline.tl-ready .tl-page-btn:focus-visible {
+  outline: 2px solid var(--tl-c);
+  outline-offset: 2px;
+}
+
 #article-container .timeline.tl-ready .tl-chip--new,
-#article-container .timeline.tl-ready a.tl-chip--new:hover {
-  color: #fff;
+#article-container .timeline.tl-ready .tl-chip--new:hover,
+#article-container .timeline.tl-ready .tl-chip--active,
+#article-container .timeline.tl-ready .tl-chip--active:hover {
+  color: var(--on-theme, #fff);
   background: var(--tl-c);
   border-color: var(--tl-c);
 }
 
 #article-container .timeline.tl-ready .tl-chip--new span,
-#article-container .timeline.tl-ready a.tl-chip--new:hover span {
-  color: rgba(255, 255, 255, .85);
+#article-container .timeline.tl-ready .tl-chip--new:hover span,
+#article-container .timeline.tl-ready .tl-chip--active span,
+#article-container .timeline.tl-ready .tl-chip--active:hover span {
+  color: var(--on-theme, #fff);
+  opacity: .86;
 }
 
 /* 胶囊底部细条＝该年条数 ÷ 全部条数（宽度由 /js/timeline-archive.js 写 inline style）：
-   三个胶囊并排，一眼就能看出 2022 年占了大头；胶囊里只留「N 条」，最干净。 */
+   胶囊并排，一眼就能看出各年占比；胶囊里只留「N 条」，最干净。 */
 #article-container .timeline.tl-ready .tl-chip-track {
   position: absolute;
   left: 0;
@@ -224,20 +247,88 @@
   transition: background .2s;
 }
 
-#article-container .timeline.tl-ready .tl-chip--new .tl-chip-track {
-  background: rgba(255, 255, 255, .3);
+#article-container .timeline.tl-ready .tl-chip--new .tl-chip-track,
+#article-container .timeline.tl-ready .tl-chip--active .tl-chip-track {
+  background: rgba(255, 255, 255, .24);
+  background: color-mix(in srgb, var(--on-theme, #fff) 18%, transparent);
 }
 
-#article-container .timeline.tl-ready .tl-chip--new .tl-chip-bar {
-  background: rgba(255, 255, 255, .92);
+#article-container .timeline.tl-ready .tl-chip--new .tl-chip-bar,
+#article-container .timeline.tl-ready .tl-chip--active .tl-chip-bar {
+  background: rgba(255, 255, 255, .88);
+  background: color-mix(in srgb, var(--on-theme, #fff) 58%, transparent);
 }
 
-#article-container .timeline.tl-ready a.tl-chip:hover .tl-chip-bar {
+#article-container .timeline.tl-ready .tl-chip:hover .tl-chip-bar {
   background: var(--tl-c);
 }
 
-#article-container .timeline.tl-ready a.tl-chip--new:hover .tl-chip-bar {
+#article-container .timeline.tl-ready .tl-chip--new:hover .tl-chip-bar,
+#article-container .timeline.tl-ready .tl-chip--active:hover .tl-chip-bar {
   background: #fff;
+  background: color-mix(in srgb, var(--on-theme, #fff) 72%, transparent);
+}
+
+/* 顶部紧凑分页状态条 */
+#article-container .timeline.tl-ready .tl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin: 0 0 10px;
+  padding: 9px 14px;
+  border: 1px solid var(--tl-hair);
+  border-radius: 12px;
+  background: var(--tl-tint);
+  scroll-margin-top: 84px;
+}
+
+#article-container .timeline.tl-ready .tl-bar-info {
+  font-size: .82rem;
+  line-height: 1.6;
+  color: var(--tl-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+#article-container .timeline.tl-ready .tl-bar-info b {
+  color: var(--tl-ink);
+  font-weight: 700;
+}
+
+#article-container .timeline.tl-ready .tl-bar-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+#article-container .timeline.tl-ready .tl-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 11px;
+  border: 1px solid var(--tl-hair);
+  border-radius: 8px;
+  background: var(--tl-card);
+  color: var(--tl-ink);
+  font-family: inherit;
+  font-size: .78rem;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color .2s, border-color .2s, background .2s;
+}
+
+#article-container .timeline.tl-ready .tl-mini-btn:hover:not(:disabled) {
+  color: var(--tl-c);
+  border-color: rgba(57, 197, 187, .45);
+  border-color: color-mix(in srgb, var(--tl-c) 45%, transparent);
+}
+
+#article-container .timeline.tl-ready .tl-mini-btn:disabled {
+  opacity: .42;
+  cursor: not-allowed;
 }
 
 /* ── 2. 年份分隔器 ───────────────────────────────────────────────────────── */
@@ -247,7 +338,7 @@
   grid-template-columns: var(--tl-rail) minmax(0, 1fr);
   column-gap: var(--tl-gap);
   align-items: center;
-  margin: 44px 0 16px;
+  margin: 28px 0 16px;
   scroll-margin-top: 88px;
 }
 
@@ -473,6 +564,91 @@
   background: var(--tl-c);
 }
 
+/* ── 4.5 底部分页器 ─────────────────────────────────────────────────────── */
+
+#article-container .timeline.tl-ready .tl-pager {
+  margin: 30px 0 4px;
+  padding: 20px 0 2px;
+  border-top: 1px solid var(--tl-hair);
+}
+
+#article-container .timeline.tl-ready .tl-pager-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+#article-container .timeline.tl-ready .tl-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--tl-hair);
+  border-radius: 10px;
+  background: var(--tl-card);
+  color: var(--tl-ink);
+  font-family: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: color .2s, background .2s, border-color .2s, transform .2s, box-shadow .2s;
+}
+
+#article-container .timeline.tl-ready .tl-page-nav {
+  padding: 0 14px;
+  font-size: .84rem;
+  font-weight: 600;
+}
+
+#article-container .timeline.tl-ready .tl-page-btn:hover:not(:disabled):not(.is-current) {
+  color: var(--tl-c);
+  border-color: rgba(57, 197, 187, .45);
+  border-color: color-mix(in srgb, var(--tl-c) 45%, transparent);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -8px rgba(57, 197, 187, .7);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--tl-c) 70%, transparent);
+}
+
+#article-container .timeline.tl-ready .tl-page-btn.is-current {
+  color: var(--on-theme, #fff);
+  background: var(--tl-c);
+  border-color: var(--tl-c);
+  cursor: default;
+  box-shadow: 0 6px 16px -8px rgba(57, 197, 187, .85);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--tl-c) 85%, transparent);
+}
+
+#article-container .timeline.tl-ready .tl-page-btn:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+
+#article-container .timeline.tl-ready .tl-page-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 36px;
+  color: var(--tl-mute);
+  font-size: .88rem;
+  user-select: none;
+}
+
+#article-container .timeline.tl-ready .tl-pager-meta {
+  margin-top: 10px;
+  text-align: center;
+  font-size: .78rem;
+  line-height: 1.6;
+  color: var(--tl-mute);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── 5. 窄屏：收窄左侧留白 ─────────────────────────────────────────────── */
 
 /* 日期轨现在是全宽统一的一套值（62 + 18）：1440px 屏上卡片左边线 176+132 → 176+80，
@@ -556,6 +732,69 @@
     font-size: 11px;
     border-radius: 6px;
   }
+
+  #article-container .timeline.tl-ready .tl-bar {
+    padding: 8px 12px;
+    gap: 8px 10px;
+  }
+
+  #article-container .timeline.tl-ready .tl-bar-info {
+    font-size: .78rem;
+  }
+
+  #article-container .timeline.tl-ready .tl-pager {
+    margin-top: 24px;
+    padding-top: 16px;
+  }
+
+  #article-container .timeline.tl-ready .tl-pager-row {
+    gap: 6px;
+  }
+
+  #article-container .timeline.tl-ready .tl-page-btn {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    border-radius: 9px;
+    font-size: .84rem;
+  }
+
+  #article-container .timeline.tl-ready .tl-page-nav {
+    padding: 0 11px;
+    font-size: .8rem;
+  }
+
+  #article-container .timeline.tl-ready .tl-page-ellipsis {
+    min-width: 18px;
+    height: 34px;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  #article-container .timeline.tl-ready .tl-bar-range {
+    display: none;
+  }
+
+  #article-container .timeline.tl-ready .tl-pager-row {
+    gap: 4px;
+  }
+
+  #article-container .timeline.tl-ready .tl-page-btn {
+    min-width: 30px;
+    height: 32px;
+    padding: 0 6px;
+    font-size: .8rem;
+  }
+
+  #article-container .timeline.tl-ready .tl-page-nav {
+    padding: 0 8px;
+    font-size: .76rem;
+  }
+
+  #article-container .timeline.tl-ready .tl-page-ellipsis {
+    min-width: 14px;
+    height: 32px;
+  }
 }
 
 /* 动效降级 */
@@ -565,15 +804,15 @@
   #article-container .timeline.tl-ready .timeline-item > .timeline-item-title .item-circle::before,
   #article-container .timeline.tl-ready .timeline-item-content > ol > li::before,
   #article-container .timeline.tl-ready .tl-chip-bar,
-  #article-container .timeline.tl-ready a.tl-chip {
+  #article-container .timeline.tl-ready .tl-chip,
+  #article-container .timeline.tl-ready .tl-mini-btn,
+  #article-container .timeline.tl-ready .tl-page-btn {
     transition: none;
   }
 
-  #article-container .timeline.tl-ready .timeline-item:hover > .timeline-item-content {
-    transform: none;
-  }
-
-  #article-container .timeline.tl-ready a.tl-chip:hover {
+  #article-container .timeline.tl-ready .timeline-item:hover > .timeline-item-content,
+  #article-container .timeline.tl-ready .tl-chip:hover,
+  #article-container .timeline.tl-ready .tl-page-btn:hover {
     transform: none;
   }
 }

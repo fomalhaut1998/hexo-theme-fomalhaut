@@ -176,10 +176,15 @@
     })
   }
 
-  /* -------------------- ① 空闲预取（只下载不执行） -------------------- */
+  /* -------------------- ① 意图预取（悬停/聚焦搜索按钮时只下载不执行） -------------------- */
+  // 2026-12-07：原逻辑在每页 load 空闲后自动 prefetch 97 KB Algolia 脚本，
+  // 即使访客从不点搜索也白耗带宽。现改为指针靠近 / 聚焦 / 触摸 #search-button 时再预取，
+  // 首屏零多余流量，鼠标划过去到点击的 150-300ms 间隙已足够提前拉入缓存。
+  var prefetched = false
 
   function prefetch() {
-    if (state !== STATE_IDLE) return
+    if (prefetched || state !== STATE_IDLE) return
+    prefetched = true
     urls.forEach(function (url) {
       var l = document.createElement('link')
       l.rel = 'prefetch'
@@ -189,13 +194,27 @@
     })
   }
 
-  function onIdle(fn) {
-    if ('requestIdleCallback' in window) window.requestIdleCallback(fn, { timeout: 3000 })
-    else window.setTimeout(fn, 1500)
+  function onSearchIntent(e) {
+    if (prefetched || state !== STATE_IDLE) {
+      unbindIntent()
+      return
+    }
+    var t = e && e.target
+    if (t && t.closest && t.closest('#search-button')) {
+      prefetch()
+      unbindIntent()
+    }
   }
 
-  if (document.readyState === 'complete') onIdle(prefetch)
-  else window.addEventListener('load', function () { onIdle(prefetch) })
+  function unbindIntent() {
+    document.removeEventListener('pointerover', onSearchIntent, true)
+    document.removeEventListener('focusin', onSearchIntent, true)
+    document.removeEventListener('touchstart', onSearchIntent, true)
+  }
+
+  document.addEventListener('pointerover', onSearchIntent, { capture: true, passive: true })
+  document.addEventListener('focusin', onSearchIntent, { capture: true, passive: true })
+  document.addEventListener('touchstart', onSearchIntent, { capture: true, passive: true })
 
   /* ---------------------- 提示节点（加载中 / 失败） ---------------------- */
 

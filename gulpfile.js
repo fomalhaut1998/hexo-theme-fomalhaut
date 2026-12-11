@@ -6,6 +6,9 @@ var gulp = require('gulp');
 var cleanCSS = require('gulp-clean-css');
 var htmlmin = require('gulp-html-minifier-terser');
 var htmlclean = require('gulp-htmlclean');
+var postcss = require('postcss');
+var cssnano = require('cssnano');
+var { Transform } = require('stream');
 // gulp-tester
 var terser = require('gulp-terser');
 // 压缩js
@@ -18,22 +21,40 @@ gulp.task('compress', () => {
     .pipe(gulp.dest('./public'));
 });
 gulp.task('minify-css', () => {
-  // 【2026-10-04 修复】排除含 @container 的两个文件。
-  // 现象：本地 hexo server 正常，部署后公告栏样式差一点。
-  // 原因：clean-css 0.x（compatibility:'ie11'）不认识 CSS 容器查询 —— 它会把
-  //   @container 包裹整个剥掉，把里面「窄卡才生效」的降档规则摊平成无条件规则，
-  //   还会连带吞掉紧随其后的规则（实测 .card-announcement .a-sect 整条消失，
-  //   而那条正是按钮与「欢迎信息」之间的间距）。
-  // 这几个文件本身不大，交给 Vercel 的 brotli 即可，压不压差别只有 1-2 KB。
-  // 排查记录与备份：bak/perf-gulp-css-20261004/
+  // 【2026-10-04 / 2026-12-07】clean-css 4.x（ie11 兼容模式）不认识 @container，
+  // 因此 site-inject.css 与 twikoo.css 交由下方支持现代 CSS 的 minify-modern-css（postcss + cssnano）压缩；
+  // fonts/**/*.css 与 fa6-all.min.css 本身已压缩，直接跳过避免二次改写。
   return gulp.src([
     './public/**/*.css',
     '!./public/css/site-inject.css',
-    '!./public/css/twikoo.css'
+    '!./public/css/twikoo.css',
+    '!./public/css/fa6-all.min.css',
+    '!./public/fonts/**/*.css'
   ])
     .pipe(cleanCSS({
       compatibility: 'ie11'
     }))
+    .pipe(gulp.dest('./public'));
+});
+gulp.task('minify-modern-css', () => {
+  var processor = postcss([cssnano({ preset: ['default', { calc: false }] })]);
+  var transform = new Transform({
+    objectMode: true,
+    transform(file, enc, cb) {
+      if (file.isNull() || !file.isBuffer()) return cb(null, file);
+      processor.process(file.contents.toString('utf8'), { from: file.path, to: file.path })
+        .then((res) => {
+          file.contents = Buffer.from(res.css, 'utf8');
+          cb(null, file);
+        })
+        .catch(cb);
+    }
+  });
+  return gulp.src([
+    './public/css/site-inject.css',
+    './public/css/twikoo.css'
+  ], { base: './public', allowEmpty: true })
+    .pipe(transform)
     .pipe(gulp.dest('./public'));
 });
 //压缩html
@@ -60,5 +81,5 @@ gulp.task('minify-html', () => {
 
 // 运行gulp命令时依次执行以下任务
 gulp.task('default', gulp.parallel(
-  'compress', 'minify-css', 'minify-html'
+  'compress', 'minify-css', 'minify-modern-css', 'minify-html'
 ))

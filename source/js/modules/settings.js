@@ -105,8 +105,8 @@ if (localStorage.getItem("reset_8") == undefined) {
    family 名与 _custom/custom.css 里的 @font-face、面板按钮 id（swf_ / swfc_ + family）严格一一对应。
    localStorage.font / localStorage.codeFont 存的就是 family 名本身：常规字体直接当 --global-font 用，
    代码块字体当 --code-font 用（样式表里 pre/code 写的是 var(--code-font, JetBrainsMono)）。 */
-var FONT_LIST = ["LXGW", "SourceHanSerif", "LXGWNeoXiHei", "default"];
-var FONT_DEFAULT = "LXGW";
+var FONT_LIST = ["LXGWScreen", "LXGW", "SourceHanSerif", "LXGWNeoXiHei", "default"];
+var FONT_DEFAULT = "LXGWScreen";
 var CODE_FONT_LIST = ["JetBrainsMono", "FiraCode", "SourceCodePro"];
 var CODE_FONT_DEFAULT = "JetBrainsMono";
 
@@ -410,23 +410,23 @@ function addNavClass() {
   if (localStorage.getItem("nav") == "1") {
     document.getElementById("nav").classList.add("nav_fixed");
     document.getElementById("nav").classList.remove("nav_visible");
-    document.getElementById("nav-display").innerText = `:root{--nav-visible-display:none;--nav-fixed-display:inline-flex;}`;
+    document.getElementById("nav-display").innerText = `:root{--nav-visible-display:none;--nav-fixed-display:inline-flex;--sticky-top:76px;}`;
   } else {
     document.getElementById("nav").classList.add("nav_visible");
     document.getElementById("nav").classList.remove("nav_fixed");
-    document.getElementById("nav-display").innerText = `:root{--nav-visible-display:inline-flex;--nav-fixed-display:none;}`;
+    document.getElementById("nav-display").innerText = `:root{--nav-visible-display:inline-flex;--nav-fixed-display:none;--sticky-top:20px;}`;
   }
 }
 function setNav() {
   if (document.getElementById("navSet").checked) {
     document.getElementById("nav").classList.add("nav_fixed");
     document.getElementById("nav").classList.remove("nav_visible");
-    document.getElementById("nav-display").innerText = `:root{--nav-visible-display:none;--nav-fixed-display:inline-flex;}`;
+    document.getElementById("nav-display").innerText = `:root{--nav-visible-display:none;--nav-fixed-display:inline-flex;--sticky-top:76px;}`;
     localStorage.setItem("nav", "1");
   } else {
     document.getElementById("nav").classList.add("nav_visible");
     document.getElementById("nav").classList.remove("nav_fixed");
-    document.getElementById("nav-display").innerText = `:root{--nav-visible-display:inline-flex;--nav-fixed-display:none;}`;
+    document.getElementById("nav-display").innerText = `:root{--nav-visible-display:inline-flex;--nav-fixed-display:none;--sticky-top:20px;}`;
     localStorage.setItem("nav", "0");
   }
 }
@@ -439,7 +439,11 @@ if (localStorage.getItem("fpson") == undefined) {
 // 2026-10-04 性能修复：帧率计数本身是一条常驻 requestAnimationFrame 循环，
 // 面板里把「帧率监测」关掉后不该还在跑 —— 改成开着才启动（fpssw 重新打开会补启动）。
 var fpsPanel = document.getElementById("fps");
-if (localStorage.getItem("fpson") == 1) {
+var fpsEnabled = localStorage.getItem("fpson") == 1;
+if (document.documentElement && document.documentElement.classList) {
+  document.documentElement.classList.toggle("beauty-fps-off", !fpsEnabled);
+}
+if (fpsEnabled) {
   startFps();
   if (fpsPanel) fpsPanel.style.display = "block";
 } else {
@@ -452,6 +456,9 @@ function fpssw() {
   if (!toggle) return;
   var enabled = toggle.checked;
   localStorage.setItem("fpson", enabled ? "1" : "0");
+  if (document.documentElement && document.documentElement.classList) {
+    document.documentElement.classList.toggle("beauty-fps-off", !enabled);
+  }
   if (enabled) startFps();
   else stopFps();
   var panel = document.getElementById("fps");
@@ -936,7 +943,22 @@ applyBgFilter();
 // 创建窗口
 var winbox = "";
 
+// 最大化辅助样式的清理：WinBox 的 close() 只走 onclose、不走 onrestore，
+// 叉掉窗口时若不回收 onmaximize 注入的 <style>，width:100%!important 会残留到
+// 下一代 #meihuaBox 上——新窗口被强制满宽、居中却仍按内容宽算，整体右移且缩不小（2026-12-11 bug）。
+function clearWinboxMaxStyle() {
+  var nodes = document.body ? document.body.querySelectorAll("style") : [];
+  for (var i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    // 只认这份辅助样式的签名；面板内部的 style 不动
+    if (n.textContent.indexOf("div#meihuaBox") !== -1 && !n.closest(".winbox")) {
+      n.parentNode.removeChild(n);
+    }
+  }
+}
+
 function createWinbox() {
+  clearWinboxMaxStyle(); // 兜底：先扫掉旧版本/异常路径留下的残留节点，再建窗口
   let div = document.createElement("div");
   document.body.appendChild(div);
   winbox = WinBox({
@@ -955,8 +977,16 @@ function createWinbox() {
     onrestore: () => {
       div.innerHTML = "";
     },
+    onclose: () => {
+      // 叉掉窗口不走 onrestore：在这里回收辅助样式与 resize 监听，
+      // 否则残留的 width:100%!important 会毁掉下一次打开（右移 + 无法缩小）
+      div.innerHTML = "";
+      if (div.parentNode) div.parentNode.removeChild(div);
+      window.removeEventListener("resize", winResize);
+    },
   });
   winResize();
+  window.removeEventListener("resize", winResize); // 幂等：防止反复 createWinbox 累积监听
   window.addEventListener("resize", winResize);
 
   // 面板 HTML。改这里的约定（样式全在 themes/fomalhaut/source/css/_custom/custom.css 的「美化面板」一节）：
@@ -1121,9 +1151,12 @@ function reset() {
 
   document.getElementById("nav").classList.add("nav_fixed");
   document.getElementById("nav").classList.remove("nav_visible");
-  document.getElementById("nav-display").innerText = `:root{--nav-visible-display:none;--nav-fixed-display:inline-flex;}`;
+  document.getElementById("nav-display").innerText = `:root{--nav-visible-display:none;--nav-fixed-display:inline-flex;--sticky-top:76px;}`;
 
   document.getElementById("rightSide").innerText = `:root{--rightside-display: block}`;
+  if (document.documentElement && document.documentElement.classList) {
+    document.documentElement.classList.toggle("beauty-fps-off", false);
+  }
   document.getElementById("fps").style.display = "block";
   startFps(); // 恢复默认也恢复被真正停止的采样循环。
 
@@ -1203,6 +1236,17 @@ function winboxNeedSize() {
 // 适应窗口大小
 function winResize() {
   try {
+    // 最大化 / 全屏 / 最小化状态下不按内容量尺寸、不重新居中：
+    // 最大化时渲染宽度被辅助样式锁成 100%，再按内容宽"居中"会把窗口推出屏幕；
+    // 改为跟随视口重铺最大化几何（force=true 跳过内容钳制），全屏/最小化交给浏览器与 WinBox 自己。
+    if (winbox && winbox.max) {
+      winbox
+        .resize(document.documentElement.clientWidth - winbox.left - winbox.right,
+                document.documentElement.clientHeight - winbox.top - winbox.bottom, true)
+        .move(winbox.left, winbox.top, true);
+      return;
+    }
+    if (winbox && (winbox.full || winbox.min)) return;
     var offsetWid = document.documentElement.clientWidth;
     if (offsetWid <= 768) {
       winbox.resize(offsetWid * 0.95 + "px", "90%").move("center", "center");

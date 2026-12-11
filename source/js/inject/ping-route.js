@@ -157,20 +157,46 @@
     paint(badge, state, text, tip);
   }
 
+  var CACHE_KEY = 'fomal-ping-route-v1';
+  var CACHE_TTL = 4 * 60 * 1000;
   var busy = false;
+  var io = null;
+  var probedOnce = false;
 
-  function run() {
-    if (navigator.onLine === false) { log('offline, skip'); return; }
-    var root = document.querySelector(cfg.root);
-    if (!root) { log('no announcement card, skip'); return; }
-    var links = root.querySelectorAll(cfg.linkSel);
-    if (!links.length) { log('no route links, skip'); return; }
+  function routeOrigin(href) {
+    try { return new URL(href).origin; } catch (e) { return ''; }
+  }
 
+  function readCache() {
+    try {
+      var raw = window.sessionStorage && window.sessionStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var obj = JSON.parse(raw);
+      if (!obj || typeof obj !== 'object' || !obj.items) return null;
+      if (Date.now() - Number(obj.ts || 0) > CACHE_TTL) return null;
+      return obj.items;
+    } catch (e) { return null; }
+  }
+
+  function writeCacheItem(origin, ms) {
+    if (!origin) return;
+    try {
+      if (!window.sessionStorage) return;
+      var cur = null;
+      try { cur = JSON.parse(window.sessionStorage.getItem(CACHE_KEY) || 'null'); } catch (e2) { cur = null; }
+      var items = (cur && cur.items && Date.now() - Number(cur.ts || 0) <= CACHE_TTL) ? cur.items : {};
+      items[origin] = ms;
+      window.sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), items: items }));
+    } catch (e) { /* 隐私模式静默忽略 */ }
+  }
+
+  function ensureBadges(links) {
     var i;
     for (i = 0; i < links.length; i++) {
       var a = links[i];
       a.__prSeq = i;
       a.__prUrl = probeUrl(a.getAttribute('href'), i);
+      a.__prOrigin = routeOrigin(a.getAttribute('href'));
       if (!a.__prBadge) {
         var b = document.createElement('span');
         b.className = cfg.badgeClass;
@@ -179,28 +205,63 @@
         b.setAttribute('title', '本机 → 该线路的一次网络往返（鼠标点一下可重测）');
         a.insertAdjacentElement('afterend', b);
         a.__prBadge = b;
-        /* 点一下徽标 = 只重测这一条，不刷新页面 */
+        /* 点一下徽标 = 立刻重测这一条并刷新缓存，不刷新页面 */
         b.__prLink = a;
         b.addEventListener('click', function () {
           var link = this.__prLink;
           if (!link || !link.__prUrl) return;
           var badge = link.__prBadge;
           paint(badge, 'load', '···', '正在重测…');
-          measure(link.__prUrl).then(function (r) {
+          var freshUrl = probeUrl(link.getAttribute('href'), link.__prSeq || 0) || link.__prUrl;
+          measure(freshUrl).then(function (r) {
             if (!r) { paint(badge, 'fail', '—', '探测失败（超时或被拦截）'); return; }
-            classify(badge, Math.round(r.ms));
+            var ms = Math.round(r.ms);
+            classify(badge, ms);
+            writeCacheItem(link.__prOrigin, ms);
           });
         });
       }
       if (!a.__prUrl) { paint(a.__prBadge, 'fail', '—', '链接无法解析'); }
+    }
+  }
+
+  function applyCache(links) {
+    var cached = readCache();
+    if (!cached) return false;
+    var allHit = true;
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      var ms = a.__prOrigin && cached[a.__prOrigin];
+      if (typeof ms === 'number' && isFinite(ms)) {
+        classify(a.__prBadge, ms);
+      } else {
+        allHit = false;
+      }
+    }
+    return allHit;
+  }
+
+  function run(force) {
+    if (navigator.onLine === false) { log('offline, skip'); return; }
+    var root = document.querySelector(cfg.root);
+    if (!root) { log('no announcement card, skip'); return; }
+    var links = root.querySelectorAll(cfg.linkSel);
+    if (!links.length) { log('no route links, skip'); return; }
+
+    ensureBadges(links);
+    if (!force && applyCache(links)) {
+      probedOnce = true;
+      log('cache hit, skip probing');
+      return;
     }
 
     if (busy) { log('probe wave already in flight; badges rebuilt, skip probing'); return; }
 
     /* 串行 + 错开：一次只有一个探测在飞，主线程和带宽都不被抢占 */
     busy = true;
+    probedOnce = true;
     var seq = Promise.resolve();
-    for (i = 0; i < links.length; i++) {
+    for (var i = 0; i < links.length; i++) {
       (function (a, idx) {
         seq = seq.then(function () {
           return idle().then(function () {
@@ -211,6 +272,7 @@
                 if (!r) { paint(a.__prBadge, 'fail', '—', '探测失败（超时或被拦截）'); return; }
                 var ms = Math.round(r.ms);
                 classify(a.__prBadge, ms);
+                writeCacheItem(a.__prOrigin, ms);
                 log(a.hostname || a.getAttribute('href'), ms + 'ms');
               });
             });
@@ -219,6 +281,43 @@
       })(links[i], i);
     }
     return seq.then(function () { busy = false; }, function () { busy = false; });
+  }
+
+  function disconnectObserver() {
+    if (io) {
+      try { io.disconnect(); } catch (e) {}
+      io = null;
+    }
+  }
+
+  /* 可见时再触发探测：首页首屏为全屏 Banner，公告栏在折线下方，
+     用 IntersectionObserver 等读者滚动接近公告栏时再发 4 条探测请求，
+     首屏期间零多余网络与视觉变更（若有 sessionStorage 缓存则先立即回填显示）。 */
+  function observeOrRun() {
+    disconnectObserver();
+    var root = document.querySelector(cfg.root);
+    if (!root) return;
+    var links = root.querySelectorAll(cfg.linkSel);
+    if (!links.length) return;
+    ensureBadges(links);
+    if (applyCache(links)) {
+      probedOnce = true;
+      return;
+    }
+    if (typeof window.IntersectionObserver !== 'function') {
+      run(false);
+      return;
+    }
+    io = new window.IntersectionObserver(function (entries) {
+      for (var j = 0; j < entries.length; j++) {
+        if (entries[j].isIntersecting) {
+          disconnectObserver();
+          run(false);
+          return;
+        }
+      }
+    }, { rootMargin: '120px 0px', threshold: 0.01 });
+    io.observe(root);
   }
 
   var started = false;
@@ -232,7 +331,7 @@
     var now = Date.now();
     if (now - lastPjax < 400) return;
     lastPjax = now;
-    setTimeout(function () { run(); }, 600);
+    setTimeout(function () { observeOrRun(); }, 400);
   }
   document.addEventListener('pjax:complete', onPjax);
   document.addEventListener('pjax:end', onPjax);
@@ -240,15 +339,15 @@
   function start() {
     if (started) return;
     started = true;
-    run();
-    /* 5 分钟后悄悄复测一轮；页面在后台标签页时跳过，切回来再测 */
+    observeOrRun();
+    /* 5 分钟后悄悄复测一轮；页面在后台标签页或公告栏尚未展示过时跳过 */
     timer = setInterval(function () {
-      if (document.hidden) return;
-      run();
+      if (document.hidden || !probedOnce) return;
+      run(true);
     }, 5 * 60 * 1000);
   }
 
-  /* 侧栏公告栏是随 DOM 直出的，但等 load 再跑能确保不与首屏资源抢带宽 */
+  /* 侧栏公告栏是随 DOM 直出的，等 load 再挂监听确保不与首屏资源抢带宽 */
   function arm() {
     if (document.readyState === 'complete') { setTimeout(start, cfg.initialDelay); }
     else { window.addEventListener('load', function () { setTimeout(start, cfg.initialDelay); }, { once: true }); }
@@ -262,5 +361,10 @@
 
   /* pjax 换页（主题会在切页后重跑注入脚本）不会重建侧栏，但若公告栏被重绘过，
      started 标记会挡住第二次初始化，这里暴露一个手动入口以便排查。 */
-  window.__fomalRoutePing = { run: run, onPjax: onPjax, start: function () { started = false; start(); }, stop: function () { if (timer) clearInterval(timer); timer = null; started = false; } };
+  window.__fomalRoutePing = {
+    run: function () { return run(true); },
+    onPjax: onPjax,
+    start: function () { started = false; start(); },
+    stop: function () { disconnectObserver(); if (timer) clearInterval(timer); timer = null; started = false; }
+  };
 })();

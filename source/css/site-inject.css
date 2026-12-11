@@ -176,6 +176,17 @@ background: linear-gradient(135deg, color-mix(in srgb, var(--anno-accent) 88%, v
 .card-widget.card-announcement #welcome-info center { text-align: left; margin: 0 0 2px; font-size: 12px;
   letter-spacing: .5px; color: var(--anno-muted); font-weight: 700; }
 .card-widget.card-announcement #welcome-info span { color: var(--anno-strong) !important; font-weight: 800; }
+/* 「疑似代理出口」小标记：出口 IP 的国家和访客浏览器时区对不上时，跟在「海外」后面。
+   做成描边小胶囊，不用实心底，免得抢正文的注意力；title 里有真实归属和时区，鼠标悬停可看。 */
+/* 点卡片可以立刻重新定位（nav.js 里绑了点击重试），给个手型 + 悬停提示 */
+.card-widget.card-announcement #welcome-info { cursor: pointer; }
+.card-widget.card-announcement #welcome-info:hover { border-color: var(--anno-accent); }
+.card-widget.card-announcement #welcome-info .welcome-tag {
+  display: inline-block; margin: 0 1px 0 5px; padding: 0 6px; vertical-align: 1px;
+  font-style: normal; font-size: 11px; font-weight: 700; line-height: 1.55; letter-spacing: .2px;
+  color: var(--anno-muted); background: transparent; white-space: nowrap; cursor: help;
+  border: 1px dashed var(--anno-muted); border-radius: 999px; opacity: .9;
+}
 
 /* ── 3/12  #pcLightTheme  ← 原 _config.fomalhaut.yml:1306-1344 ── */
 /* 版权卡片 · 白天配色（2026-10-05）：原文那套粉-青-米渐变是主题作者写死的固定值，跟主题色无关； */
@@ -664,7 +675,8 @@ html[data-theme="dark"] #fps {
 
 /* 互动挂件与功能分区：沿用 bf-panel 的边框、留白与圆角，不改主题源码。 */
 .beauty-neko-off .neko,
-.beauty-neko-off #myscoll { display:none !important; }
+.beauty-neko-off #myscoll,
+.beauty-fps-off #fps { display:none !important; }
 .settings { container-type:inline-size; }
 .settings .feature-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 22px; }
 .settings .feature-opt { display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; min-height:64px; padding:8px 0; cursor:pointer; }
@@ -970,7 +982,6 @@ html[data-theme="dark"] #fps {
 .dm-stage[data-tier="standard"] .dm-clouds { display: none; }
 .dm-stage .dm-clouds { position: absolute; inset: 0; }
 .dm-stage .dm-clouds i { position: absolute; display: block; border-radius: 50%; filter: blur(9px); opacity: 0; background: radial-gradient(58% 100% at 50% 62%, rgba(255,238,218,.9) 0 44%, rgba(248,222,208,.5) 64%, transparent 100%); box-shadow: 7vw 1.1vw 0 -1.7vw rgba(255,238,218,.55), -6.5vw 1.5vw 0 -2.1vw rgba(246,220,206,.45); }
-  background: radial-gradient(60% 60% at 40% 45%, rgba(255,255,255,.55), rgba(215,225,255,.18) 70%, transparent 72%); }
 .dm-stage .dm-clouds i:nth-child(1) { left: -14%; top: 44%; width: 34vw; height: 9vw; animation: dm-cloud-a calc(1500ms * var(--dm-k)) linear calc(120ms * var(--dm-k)) forwards; }
 .dm-stage .dm-clouds i:nth-child(2) { right: -16%; top: 26%; width: 26vw; height: 7vw; animation: dm-cloud-b calc(1600ms * var(--dm-k)) linear calc(60ms * var(--dm-k)) forwards; }
 @keyframes dm-cloud-a { 0% { opacity: 0; transform: translate3d(0,0,0) } 25% { opacity: .85 } 100% { opacity: 0; transform: translate3d(58vw,10px,0) } }
@@ -1017,3 +1028,267 @@ html[data-theme="dark"] #fps {
   .dm-stage .dm-glow { height: 22%; }
 }
 @media (prefers-reduced-motion: reduce) { .dm-stage { display: none !important; } }
+
+/* ⑲ 文章页版权下方的标签：flex 行里放不下时换行，不要被压成竖排空箱
+   （custom.css 只给了 display:flex，没有 flex-wrap；子项默认 shrink 后文字逐字换行） */
+#post .tag_share .post-meta__tag-list { display: flex; flex-wrap: wrap; align-items: flex-start; }
+#post .tag_share .post-meta__tag-list > .post-meta__tags { flex: 0 0 auto; width: auto; max-width: 100%; white-space: nowrap; }
+
+/* ⑳ 首页卡片（multicard）窄屏下 meta 行高收紧 + 卡内兜底裁剪
+   卡片 .recent-post-info 固定 150px，标题 50% / meta 50% = 72.5px；
+   而 .article-meta-wrap 的行高是 2 倍字号 = 26px，3 行就要 78px。
+   卡片宽度 ≲ 400px 时（手机单列、双栏 573–1068、三栏 1069–1366），
+   日期 + 分类 + 标签会折成 3~4 行，第三行顶到 .recent-post-item 的圆角底边、
+   被 overflow:hidden 裁掉（手机上就是「文字被遮挡」）。
+   这里在 ≤1366px 把行高压到 22px（3 行 = 66px < 72.5px，实测距卡底还有 10px），
+   再用 max-height:66px 兜底：万一极窄卡片折成 4 行，也只在卡片内部干净截断，
+   不会再溢出到圆角外。字号、卡片高度（352px）都不动。 */
+@media screen and (max-width: 1366px) {
+  #recent-posts .article-meta-wrap { line-height: 22px; max-height: 66px; overflow: hidden; }
+}
+
+/* ㉑ 顶栏常驻时侧栏粘性容器（如文章页目录 TOC）让出 60px 导航栏高度，
+   避免向下滚动（无 .nav-visible）时目录顶部被常驻导航栏裁切。
+   --sticky-top 由 beauty-boot.js / settings.js 随「顶栏常驻」开关同步写入（开=76px，关=20px）。 */
+@media screen and (min-width: 900px) {
+  #aside-content > .sticky_layout { top: var(--sticky-top, 76px); }
+  #page-header.nav-visible + .layout > .aside-content > .sticky_layout { top: 76px; }
+}
+
+/* ㉒ 关闭全屏 #web_bg / #page-header 的 imgblur（5px→0px 全屏高斯模糊）动画，避免首屏与换页卡顿 */
+#page-header,
+#web_bg {
+  -webkit-animation: none !important;
+  animation: none !important;
+}
+
+/* ㉓ 原生 IntersectionObserver 卡片入场渐显（配合 source/js/inject/reveal.js）与轻量 PJAX 过渡 */
+.fomal-reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition: opacity .42s cubic-bezier(.22, 1, .36, 1),
+              transform .42s cubic-bezier(.22, 1, .36, 1);
+}
+.fomal-reveal.is-in {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+#body-wrap {
+  transition: opacity .16s ease 0ms;
+}
+#body-wrap.is-pjax-loading {
+  opacity: .72;
+  transition: opacity .16s ease 120ms;
+}
+@media (max-width: 768px) {
+  .fomal-reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fomal-reveal { opacity: 1; transform: none; transition: none; }
+  #body-wrap { transition: none; }
+}
+
+/* ── 2026-12-07 轮播关键布局前置（根治异步 swiper CSS 晚到导致 fade 偏移算错）──
+   hexo-butterfly-swiper 以 media="print" onload="this.media='all'" 异步加载
+   swiper.min.css / swiperstyle.css，而 defer 脚本 swiper_init.js 优先级更高、
+   常在样式生效前执行 new Swiper({effect:'fade', loop:true})。此时 .swiper-wrapper
+   仍是 display:block / position:static，导致所有滑块 offsetLeft 相同（而非 0, W, 2W…），
+   样式加载切为 flex 横排后当前页被挤到最右边缘、左侧全空。
+   在同源同步的 site-inject.css 中前置关键几何布局，保证 Swiper 初始化时即读取到正确的
+   padding、横向 flex 与相对定位基准；移动端 ≤600px 由后置的 mobile-home-polish.css 覆盖。 */
+.blog-slider {
+  position: relative;
+  width: 100%;
+  padding: 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.blog-slider > .blog-slider__wrp.swiper-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  display: flex;
+  box-sizing: content-box;
+}
+.blog-slider .blog-slider__item.swiper-slide {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+/* ── 2026-12-07 轮播过渡属性精确化（不动 node_modules/hexo-butterfly-swiper）──
+   原 swiperstyle.css 对 .blog-slider / .blog-slider__img img / .blog-slider__content>* /
+   分页圆点均写 transition: all，导致 40+ 元素被判定为非合成层动画。
+   改为仅过渡实际发生变化的属性，视觉动画与原样完全一致。 */
+#swiper_container.blog-slider {
+  transition: background-color .3s, box-shadow .3s;
+}
+#swiper_container .blog-slider__img img {
+  transition: opacity .3s;
+}
+#swiper_container .blog-slider__content > * {
+  transition: opacity .4s, transform .4s;
+}
+#swiper_container .blog-slider__pagination .swiper-pagination-bullet {
+  transition: opacity .3s, background-color .3s, height .3s, width .3s;
+}
+
+/* ── 2026-12-07 无障碍 / SEO 零影响样式适配 ─────────────────────────────────────
+   1) 页脚「点击开启星辰之旅」(.btn-xz) 在深色模式下原被 footer.styl 的 #footer-wrap a
+      压成 var(--light-grey) (1.69:1)，此处与 #card-info-btn 对齐接入 --on-theme；
+   2) 页脚 #ghbdages 徽章链接保底 ≥24px 点击热区，间距保持视觉一致；
+   3) 页脚友链头像加 width/height 后用 aspect-ratio + object-fit 防止拉伸，
+      「广告位招租」改为 span.ft-ad-slot 后完整继承原 <a> 的外观与悬浮缩放；
+   4) 侧栏标题装饰图标改为 span.item-headline-icon 后消去 .item-headline span 的 6px 左边距；
+   5) 顶栏非导航控件（下拉父项 span.site-page.group、搜索/菜单原生 button）与右下角
+      button.icon-V 完整对齐原 <a> 的尺寸、颜色、悬浮、焦点与减少动效表现（不动 navigation.css）。 */
+#footer-wrap a.btn-xz,
+#footer-wrap a.btn-xz:hover,
+[data-theme="dark"] #footer-wrap a.btn-xz,
+[data-theme="dark"] #footer-wrap a.btn-xz:hover {
+  color: var(--on-theme) !important;
+}
+
+#ghbdages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 8px;
+}
+#ghbdages > a.github-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 0;
+  margin-inline: 0 !important;
+  line-height: 0;
+}
+#ghbdages > a.github-badge img {
+  display: block;
+}
+
+.ft-item-2 .ft-img-group .img-group-item > span.ft-ad-slot {
+  display: inline-block;
+  width: 100%;
+  height: 100%;
+}
+.ft-item-2 .ft-img-group .img-group-item a img,
+.ft-item-2 .ft-img-group .img-group-item > span.ft-ad-slot img {
+  width: 100%;
+  max-height: 80px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.ft-item-2 .ft-img-group .img-group-item > span.ft-ad-slot img:hover {
+  scale: 1.1;
+  transition: all 0.3s ease-in-out;
+}
+
+#aside-content .item-headline > .item-headline-icon {
+  margin-left: 0;
+}
+
+#nav .menus_items > .menus_item > span.site-page.group {
+  color: var(--light-grey);
+  cursor: pointer;
+}
+#nav .menus_items > .menus_item > span.site-page.group:hover {
+  color: var(--white);
+}
+#nav .menus_items .menus_item > span.site-page.group > i:last-child {
+  padding: 4px;
+  transition: transform .3s;
+}
+#nav .menus_items .menus_item:hover > span.site-page.group > i:last-child,
+#nav .menus_items .menus_item:has(:focus-visible) > span.site-page.group > i:last-child {
+  transform: rotate(180deg);
+}
+#nav .menus_items .menus_item:has(:focus-visible) > .menus_item_child {
+  display: flex;
+}
+
+#nav #nav-right > #search-button > button.search,
+#nav #nav-right > #toggle-menu > button.toggle-menu-btn {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  line-height: 1;
+  background: transparent;
+  color: var(--light-grey);
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+#nav #nav-right button > svg {
+  display: block;
+  top: 0 !important;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+#page-header.nav-fixed #nav .menus_items > .menus_item > span.site-page.group,
+#page-header.nav-visible #nav .menus_items > .menus_item > span.site-page.group,
+#page-header.not-top-img #nav .menus_items > .menus_item > span.site-page.group,
+#page-header.nav-fixed #nav #nav-right button,
+#page-header.nav-visible #nav #nav-right button,
+#page-header.not-top-img #nav #nav-right button {
+  color: var(--navigation-fg, var(--font-color)) !important;
+  text-shadow: none;
+}
+
+#page-header #nav #nav-right button:hover,
+#page-header #nav #nav-right button:focus-visible {
+  color: var(--theme-color) !important;
+  background: rgba(128, 128, 128, 0.1);
+  box-shadow: inset 0 0 0 1px var(--theme-color);
+}
+@supports (background: color-mix(in srgb, red 10%, transparent)) {
+  #page-header #nav #nav-right button:hover,
+  #page-header #nav #nav-right button:focus-visible {
+    background: color-mix(in srgb, var(--theme-color) 12%, transparent);
+  }
+}
+
+#page-header #nav .menus_items > .menus_item > span.site-page.group:hover,
+#page-header #nav .menus_items > .menus_item > span.site-page.group:focus-visible {
+  color: var(--theme-color) !important;
+}
+
+#page-header #nav span.site-page.group:focus-visible,
+#page-header #nav #nav-right button:focus-visible {
+  outline: 2px solid var(--theme-color);
+  outline-offset: 2px;
+}
+
+#rightside > div > button.icon-V {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #nav #nav-right button {
+    transition: none !important;
+    animation: none !important;
+  }
+}

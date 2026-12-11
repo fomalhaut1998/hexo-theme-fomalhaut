@@ -312,9 +312,26 @@ if (window.requestIdleCallback) {
   setTimeout(prewarmNightWallpaper, 2500);
 }
 
+var nightNotifyTimer = null;
+var nightNotifyHandle = null;
+function clearNightNotify() {
+  if (nightNotifyTimer) {
+    clearTimeout(nightNotifyTimer);
+    nightNotifyTimer = null;
+  }
+  if (nightNotifyHandle && typeof nightNotifyHandle.close === 'function') {
+    var h = nightNotifyHandle;
+    nightNotifyHandle = null;
+    try { h.close(); } catch (e) {}
+  }
+}
+
 function switchNightMode() {
   // 先存取时间戳
   localStorage.setItem("lastTime", Date.now());
+
+  // 取消上一次尚未弹出的切换通知，并立刻收起旧通知，避免连续切换两次后旧定时器反过来弹错状态
+  clearNightNotify();
 
   // 上一次动画还没播完就又点了 → 立刻收尾（清定时器 + 移除遮罩），这次瞬时切换，不重播
   var animate = true;
@@ -328,57 +345,88 @@ function switchNightMode() {
   var tier = dmTier();
   if (tier === 'off') animate = false;
 
-  const nowMode = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
-  if (animate) buildNightModeOverlay(nowMode === 'light');
+  const nowMode = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  var toDark = (nowMode === 'light');
+  if (animate) buildNightModeOverlay(toDark);
   prewarmNightWallpaper();
 
   // 提醒的时机：动画没播 = 立刻；「轻」档按老节奏；标准 / 华丽档等整屏遮挡快结束时再弹
   var notifyAfter = 0;
   if (animate) {
     notifyAfter = (tier === 'light') ? NIGHT_NOTIFY_MS
-      : Math.round((DM_TOTAL_MS - 150) * (nowMode === 'light' ? 1 : DM_LIGHT_K));
+      : Math.round((DM_TOTAL_MS - 150) * (toDark ? 1 : DM_LIGHT_K));
   }
 
-  setTimeout(function () {
-    document.querySelector('body').classList.contains('DarkMode') ? (document.querySelector('body').classList.remove('DarkMode'), localStorage.setItem('isDark', '0'), document.getElementById('modeicon').setAttribute('xlink:href', '#icon-moon')) : (document.querySelector('body').classList.add('DarkMode'), localStorage.setItem('isDark', '1'), document.getElementById('modeicon').setAttribute('xlink:href', '#icon-sun'))
-  }, 0)
-  if (nowMode === 'light') {
-    activateDarkMode()
-    saveToLocal.set('theme', 'dark', 2)
+  // 同步对齐 body.DarkMode / localStorage.isDark / 页面所有 #modeicon，消除旧 setTimeout(...,0) 翻转竞态
+  var body = document.body || document.querySelector('body');
+  if (body) body.classList.toggle('DarkMode', toDark);
+  try { localStorage.setItem('isDark', toDark ? '1' : '0'); } catch (e) {}
+  var iconHref = toDark ? '#icon-sun' : '#icon-moon';
+  var modeIcons = document.querySelectorAll('[id="modeicon"]');
+  for (var mi = 0; mi < modeIcons.length; mi++) {
+    modeIcons[mi].setAttribute('xlink:href', iconHref);
+  }
+
+  if (toDark) {
+    activateDarkMode();
+    saveToLocal.set('theme', 'dark', 2);
     // GLOBAL_CONFIG.Snackbar !== undefined && btf.snackbarShow(GLOBAL_CONFIG.Snackbar.day_to_night)
-    document.getElementById('modeicon').setAttribute('xlink:href', '#icon-sun')
     // 延时弹窗提醒
-    setTimeout(() => {
-      fomalNotify({
-            title: "关灯啦🌙",
-            message: "当前已成功切换至夜间模式！",
-            position: 'top-left',
-            offset: 50,
-            showClose: true,
-            type: "success",
-            duration: 5000
-          })
-    }, notifyAfter)
+    nightNotifyTimer = setTimeout(function () {
+      nightNotifyTimer = null;
+      if (typeof fomalNotify === 'function') {
+        nightNotifyHandle = fomalNotify({
+          title: "关灯啦🌙",
+          message: "当前已成功切换至夜间模式！",
+          position: 'top-left',
+          offset: 50,
+          showClose: true,
+          type: "success",
+          duration: 5000
+        });
+      }
+    }, notifyAfter);
   } else {
-    activateLightMode()
-    saveToLocal.set('theme', 'light', 2)
-    document.querySelector('body').classList.add('DarkMode'), document.getElementById('modeicon').setAttribute('xlink:href', '#icon-moon')
-    setTimeout(() => {
-      fomalNotify({
-            title: "开灯啦🌞",
-            message: "当前已成功切换至白天模式！",
-            position: 'top-left',
-            offset: 50,
-            showClose: true,
-            type: "success",
-            duration: 5000
-          })
-    }, notifyAfter)
+    activateLightMode();
+    saveToLocal.set('theme', 'light', 2);
+    nightNotifyTimer = setTimeout(function () {
+      nightNotifyTimer = null;
+      if (typeof fomalNotify === 'function') {
+        nightNotifyHandle = fomalNotify({
+          title: "开灯啦🌞",
+          message: "当前已成功切换至白天模式！",
+          position: 'top-left',
+          offset: 50,
+          showClose: true,
+          type: "success",
+          duration: 5000
+        });
+      }
+    }, notifyAfter);
   }
   // handle some cases
   typeof utterancesTheme === 'function' && utterancesTheme()
   typeof FB === 'object' && window.loadFBComment()
   window.DISQUS && document.getElementById('disqus_thread').children.length && setTimeout(() => window.disqusReset(), 200)
+}
+
+function syncNightModeUi() {
+  var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  var body = document.body || document.querySelector('body');
+  if (body && body.classList) body.classList.toggle('DarkMode', isDark);
+  var iconHref = isDark ? '#icon-sun' : '#icon-moon';
+  var modeIcons = document.querySelectorAll('[id="modeicon"]');
+  for (var i = 0; i < modeIcons.length; i++) {
+    modeIcons[i].setAttribute('xlink:href', iconHref);
+  }
+}
+if (typeof document.addEventListener === 'function') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncNightModeUi, { once: true });
+  } else {
+    syncNightModeUi();
+  }
+  document.addEventListener('pjax:complete', syncNightModeUi);
 }
 
 /* 夜间模式切换动画 end */

@@ -11,8 +11,10 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
 const bootSource = fs.readFileSync(path.join(root, 'source/js/inject/daynight-boot.js'), 'utf8');
 const calendarSource = fs.readFileSync(path.join(root, 'source/js/aside-calendar.js'), 'utf8');
+const navSource = fs.readFileSync(path.join(root, 'source/js/modules/nav.js'), 'utf8');
 const settingsSource = fs.readFileSync(path.join(root, 'source/js/modules/settings.js'), 'utf8');
 const configText = fs.readFileSync(path.join(root, '_config.fomalhaut.yml'), 'utf8');
+const widgetText = fs.readFileSync(path.join(root, 'source/_data/widget.yml'), 'utf8');
 
 function section(source, start, end) {
   const from = source.indexOf(start), to = source.indexOf(end, from + start.length);
@@ -21,11 +23,23 @@ function section(source, start, end) {
 }
 
 // 固定「现在」：脚本内部到处 new Date()，不钉住就没法定日 / 夜
-function fakeDate(iso) {
+function fakeDate(iso, tzOffsetMinutes) {
   const fixed = new Date(iso).getTime();
-  return class FixedDate extends Date {
+  class FixedDate extends Date {
     constructor(...args) { if (args.length) super(...args); else super(fixed); }
     static now() { return fixed; }
+  }
+  if (typeof tzOffsetMinutes === 'number') {
+    FixedDate.prototype.getTimezoneOffset = function () { return tzOffsetMinutes; };
+  }
+  return FixedDate;
+}
+
+function fakeIntl(tz) {
+  return {
+    DateTimeFormat: () => ({
+      resolvedOptions: () => ({ timeZone: tz })
+    })
   };
 }
 
@@ -74,10 +88,12 @@ function boot(options) {
   const win = {
     document: doc,
     localStorage,
-    Date: fakeDate(options.now || '2026-10-14T23:00:00'),
+    Date: fakeDate(options.now || '2026-10-14T23:00:00', options.tzOffsetMinutes),
     activateDarkMode: () => { calls.push('dark'); attributes['data-theme'] = 'dark'; },
     activateLightMode: () => { calls.push('light'); attributes['data-theme'] = 'light'; }
   };
+  if ('tz' in options) win.Intl = fakeIntl(options.tz);
+  if ('ipLoacation' in options) win.ipLoacation = options.ipLoacation;
   if ('fomalNightConfig' in options) win.fomalNightConfig = options.fomalNightConfig;
   win.window = win;
   vm.createContext(win);
@@ -210,7 +226,9 @@ test('_config.fomalhaut.yml：旋钮脚本排在 daynight-boot.js 之前，且�
   // 上面注释里也提到了 daynight-boot.js，所以要认准真正的注入行
   const iBoot = configText.indexOf('<script src="/js/inject/daynight-boot.js');
   assert.ok(iCfg > 0 && iBoot > 0 && iCfg < iBoot, '配置那行必须在 daynight-boot.js 之前执行');
-  assert.match(configText, /daynight-boot\.js\?v=20261014-nightboot2/);
+  assert.match(configText, /daynight-boot\.js\?v=20261122-tzguard/);
+  assert.match(configText, /nav\.js\?v=20261208-navflex2/);
+  assert.match(widgetText, /aside-calendar\.js\?v=20261122-tzguard/);
   assert.match(configText, /\{enabled:true,latLng:null,themeKey:'theme'\}/);
   assert.ok(!configText.includes('&lt;script'), '注入内容不该被转义成实体');
 });
@@ -299,4 +317,186 @@ test('8 小时自动切换：8 小时内不动手', () => {
   });
   assert.deepEqual(fresh.writes, []);
   assert.deepEqual(fresh.calls, []);
+});
+
+/* ---------- 代理出口 / 时区经度守卫 / 脏缓存清理 ---------- */
+
+function hmUtc8(dt) {
+  const hh = (dt.getUTCHours() + 8) % 24;
+  const mm = dt.getUTCMinutes();
+  return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+}
+
+test('代理出口 / 跨时区 IP 坐标被拒绝，小雪日回退到时区兜底而非东京 05:23 / 15:31', () => {
+  const tokyo = boot({
+    now: '2026-11-22T12:00:00+08:00',
+    tzOffsetMinutes: -480,
+    tz: 'Asia/Shanghai',
+    ipLoacation: { result: { location: { lat: 35.6762, lng: 139.6503 } } }
+  });
+  const g = tokyo.api.geo();
+  assert.equal(g.src, 'tz');
+  assert.equal(g.lng, 120);
+  const nov22 = new Date(2026, 10, 22, 12, 0, 0);
+  const s = tokyo.api.sunTimes(nov22, g.lat, g.lng);
+  assert.equal(hmUtc8(s.rise), '06:17');
+  assert.equal(hmUtc8(s.set), '17:15');
+  assert.notEqual(hmUtc8(s.rise), '05:23');
+  assert.notEqual(hmUtc8(s.set), '15:31');
+
+  for (const [label, ip] of [
+    ['美西', { result: { location: { lat: 37.3382, lng: -121.8863 } } }],
+    ['伦敦', { result: { location: { lat: 51.5074, lng: -0.1278 } } }],
+    ['显式 proxySuspect', { proxySuspect: true, result: { location: { lat: 22.5319, lng: 114.06 } } }]
+  ]) {
+    const h = boot({
+      now: '2026-11-22T12:00:00+08:00',
+      tzOffsetMinutes: -480,
+      tz: 'Asia/Shanghai',
+      ipLoacation: ip
+    });
+    assert.equal(h.api.geo().src, 'tz', label + ' 必须回退到 tz');
+  }
+});
+
+test('asideCalGeo 缓存校验：旧版无版本号脏缓存清掉，同区 v2 缓存保留，跨区清掉', () => {
+  const oldTokyo = boot({
+    now: '2026-11-22T12:00:00+08:00',
+    tzOffsetMinutes: -480,
+    tz: 'Asia/Shanghai',
+    storage: { asideCalGeo: JSON.stringify({ lat: 35.6762, lng: 139.6503 }) }
+  });
+  assert.equal(oldTokyo.api.geo().src, 'tz');
+  assert.equal(oldTokyo.store.has('asideCalGeo'), false, '旧版东京缓存必须被清掉');
+
+  const oldShenzhen = boot({
+    now: '2026-11-22T12:00:00+08:00',
+    tzOffsetMinutes: -480,
+    tz: 'Asia/Shanghai',
+    storage: { asideCalGeo: JSON.stringify({ lat: 22.5319, lng: 114.06 }) }
+  });
+  assert.equal(oldShenzhen.api.geo().src, 'tz');
+  assert.equal(oldShenzhen.store.has('asideCalGeo'), false, '无版本号历史缓存统一重建');
+
+  for (const [city, lat, lng] of [
+    ['深圳', 22.5319, 114.06],
+    ['北京', 39.9042, 116.4074],
+    ['哈尔滨', 45.8038, 126.535],
+    ['抚远', 48.3647, 135.08],
+    ['喀什', 39.4704, 75.9897]
+  ]) {
+    const ok = boot({
+      now: '2026-11-22T12:00:00+08:00',
+      tzOffsetMinutes: -480,
+      tz: 'Asia/Shanghai',
+      storage: { asideCalGeo: JSON.stringify({ lat, lng, tz: 'Asia/Shanghai', v: 2 }) }
+    });
+    const g = ok.api.geo();
+    assert.equal(g.src, 'cache', city + ' v2 缓存应命中');
+    assert.equal(g.lat, lat);
+    assert.equal(g.lng, lng);
+  }
+
+  const wrongTz = boot({
+    now: '2026-11-22T12:00:00+08:00',
+    tzOffsetMinutes: -480,
+    tz: 'Asia/Shanghai',
+    storage: { asideCalGeo: JSON.stringify({ lat: 22.5319, lng: 114.06, tz: 'America/New_York', v: 2 }) }
+  });
+  assert.equal(wrongTz.api.geo().src, 'tz');
+  assert.equal(wrongTz.store.has('asideCalGeo'), false, '时区变化后旧缓存应被清理');
+});
+
+test('站点显式配置 fomalNightConfig.latLng 始终优先，不受访客时区过滤限制', () => {
+  const h = boot({
+    now: '2026-11-22T12:00:00+08:00',
+    tzOffsetMinutes: -480,
+    tz: 'Asia/Shanghai',
+    fomalNightConfig: { latLng: [51.5074, -0.1278] }
+  });
+  assert.deepEqual(plain(h.api.geo()), { lat: 51.5074, lng: -0.1278, src: 'config' });
+});
+
+// nav.js 欢迎信息段的纯函数/发布层，抽到 vm 里验证代理过滤与联动通知
+const welcomeBlock = section(navSource, '/* 欢迎信息 start */', '/* 后台核对：');
+
+function runWelcomePublish(opts) {
+  const store = new Map();
+  Object.keys(opts.storage || {}).forEach((k) => store.set(k, String(opts.storage[k])));
+  const events = [];
+  const win = {
+    Intl: fakeIntl(opts.tz || 'Asia/Shanghai'),
+    Date: fakeDate(opts.now || '2026-11-22T12:00:00+08:00', opts.tzOffsetMinutes ?? -480),
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => { store.set(k, String(v)); },
+      removeItem: (k) => { store.delete(k); }
+    },
+    fomalAsideCalendar: {
+      renderAll: () => events.push('renderAll'),
+      applyDayNight: () => events.push('calApply')
+    },
+    fomalDayNight: {
+      apply: () => events.push('bootApply')
+    }
+  };
+  if ('initialIpLoacation' in opts) win.ipLoacation = opts.initialIpLoacation;
+  win.window = win;
+  vm.createContext(win);
+  vm.runInContext(welcomeBlock, win, { filename: 'nav-welcome.js' });
+  win.welcomePublish(opts.data, opts.writeCache !== false);
+  return { win, store, events, ipLoacation: win.ipLoacation };
+}
+
+test('nav.js welcomePublish：疑似代理不污染 asideCalGeo / ipLoacation，保留已有同区 v2 缓存并通知重算', () => {
+  const tokyoData = {
+    ip: '1.2.3.4', nation: '日本', province: '东京都', city: '东京', district: '',
+    lat: 35.6762, lng: 139.6503, source: 'ip-api'
+  };
+
+  // 1) 无旧缓存：清掉旧脏缓存、location 置 null、标记 proxySuspect、触发重绘
+  const r1 = runWelcomePublish({
+    data: tokyoData,
+    storage: { asideCalGeo: JSON.stringify({ lat: 35.6762, lng: 139.6503 }) }
+  });
+  assert.equal(r1.ipLoacation.proxySuspect, true);
+  assert.equal(r1.ipLoacation.result.location, null);
+  assert.equal(r1.store.has('asideCalGeo'), false, '历史无版本号缓存应被清理');
+  assert.deepEqual(r1.events, ['renderAll', 'bootApply']);
+
+  // 2) 此前直连时缓存过深圳 v2：开代理后保留深圳 v2 缓存不被东京覆盖
+  const validShenzhen = JSON.stringify({ lat: 22.5319, lng: 114.06, tz: 'Asia/Shanghai', v: 2 });
+  const r2 = runWelcomePublish({
+    data: tokyoData,
+    storage: { asideCalGeo: validShenzhen }
+  });
+  assert.equal(r2.ipLoacation.proxySuspect, true);
+  assert.equal(r2.ipLoacation.result.location, null);
+  assert.equal(r2.store.get('asideCalGeo'), validShenzhen);
+  assert.deepEqual(r2.events, ['renderAll', 'bootApply']);
+
+  // 3) 重复拿到同样代理位置（proxySuspect 无坐标）：不再多余触发重绘
+  const r3 = runWelcomePublish({
+    data: tokyoData,
+    initialIpLoacation: { proxySuspect: true, result: { location: null } },
+    storage: { asideCalGeo: validShenzhen }
+  });
+  assert.deepEqual(r3.events, []);
+});
+
+test('nav.js welcomePublish：直连可信 IP 写入 v2 asideCalGeo 并立刻触发日历与日夜重算', () => {
+  const szData = {
+    ip: '5.6.7.8', nation: '中国', province: '广东省', city: '深圳市', district: '南山区',
+    lat: 22.5319, lng: 114.06, source: 'ip-api'
+  };
+  const r = runWelcomePublish({
+    data: szData,
+    initialIpLoacation: { proxySuspect: true, result: { location: null } }
+  });
+  assert.equal(r.ipLoacation.proxySuspect, false);
+  assert.deepEqual(plain(r.ipLoacation.result.location), { lat: 22.5319, lng: 114.06 });
+  assert.deepEqual(plain(JSON.parse(r.store.get('asideCalGeo'))), {
+    lat: 22.5319, lng: 114.06, tz: 'Asia/Shanghai', v: 2
+  });
+  assert.deepEqual(r.events, ['renderAll', 'bootApply']);
 });

@@ -116,4 +116,8 @@ const WOW_PJAX_REHOOK_SCRIPT = `<script id="wow-pjax-rehook">
 })();
 </script>`;
 
-hexo.extend.injector.register('body_end', WOW_PJAX_REHOOK_SCRIPT, 'default');
+hexo.extend.filter.register('after_generate', function () {
+  const wowCfg = (hexo.theme && hexo.theme.config && hexo.theme.config.wowjs) || (hexo.config && hexo.config.wowjs);
+  if (!wowCfg || wowCfg.enable === false) return;
+  hexo.extend.injector.register('body_end', WOW_PJAX_REHOOK_SCRIPT, 'default');
+});

@@ -1,0 +1,31 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('source/box/astronomy/index.html','utf8');
+const js=html.split('<script>')[1].split('</script>')[0];
+new Function(js);
+const prefsJs=html.split('<script id="site-prefs">')[1].split('</script>')[0];
+new Function(prefsJs);
+const nodes={}; const noop=()=>{};
+const context={Date,Math,Object,state:{t:123,view:'v3d',frame:'edge',sel:'earth',play:true,speed:12,yaw:0.4,elev:0.8,zoom:2,cmp:'v1',pickCmp:false},cl:(v,a,b)=>Math.max(a,Math.min(b,v)),$:s=>nodes[s]||(nodes[s]={addEventListener:noop,focus:noop}),INSTR:[{offD:20,off:'x'},{}],probeTrack:()=>[[10],[30]]};
+for(const k of ['syncPlayBtn','renderCompare','reportSoon','cancelBeam','clearTrail','advance','updateTransport','updateKPI','updateInsp','render','refreshHint','syncHash','need'])context[k]=noop;
+context.setTime=t=>context.state.t=t;context.select=s=>context.state.sel=s;context.setView=v=>context.state.view=v;context.setFrame=f=>context.state.frame=f;
+vm.createContext(context);
+vm.runInContext(js.slice(js.indexOf('function dataStatus'),js.indexOf('function powerAt')),context);
+assert.equal(context.dataStatus({},9),'尚未发射');assert.equal(context.dataStatus({},20),'星历采样插值');assert.equal(context.dataStatus({},31),'轨迹外推示意');
+assert.equal(context.instrumentCount({k:'v2',launch:0},10),null);assert.equal(context.instrumentCount({k:'v1',launch:0},10),2);assert.equal(context.instrumentCount({k:'v1',launch:0},21),1);assert.equal(context.instrumentCount({k:'v1',launch:0},Date.UTC(2080,0)),null);
+vm.runInContext(js.slice(js.indexOf('var storySaved='),js.indexOf('/* ================= 初始化')),context);
+const saved=JSON.stringify(context.state);context.storyStart();assert.equal(context.state.play,false);assert.equal(context.storyIndex,0);assert.equal(nodes['#storyToPbd'].hidden,true);context.storyGo(1);assert.equal(context.state.sel,'v2');assert.equal(nodes['#storyToPbd'].hidden,true);context.storyGo(2);assert.equal(context.state.t,Date.UTC(1990,1,14));assert.equal(nodes['#storyToPbd'].hidden,false);context.storyExit();
+for(const [k,v] of Object.entries(JSON.parse(saved)))assert.equal(context.state[k],v,k);
+assert.match(html,/aria-valuemax="1000"/);assert.ok(js.includes("age<0?'尚未发射'"));
+for(const id of ['cockpit','exhibit','btnBack','btnToggleRail','btnMobOpen','mobBar','probeChips','btnBackMap','helpPop','btnFocus']){
+  assert.ok(html.includes('id="'+id+'"'),'missing standalone fullscreen element #'+id);
+}
+assert.ok(html.includes('voyager-3d.js'),'missing self-hosted 3D WebGL engine script tag');
+assert.ok(fs.existsSync('source/box/astronomy/lib/three.module.min.js'),'missing self-hosted three.module.min.js');
+const glJs=fs.readFileSync('source/box/astronomy/voyager-3d.js','utf8');
+new Function(glJs);
+assert.ok(!fs.existsSync('source/box/astronomy/index.md'),'legacy iframe index.md should be removed');
+const hexoCfg=fs.readFileSync('_config.yml','utf8');
+assert.match(hexoCfg,/box\/astronomy\/\*\*/,'_config.yml skip_render must copy standalone astronomy assets');
+const themeCfg=fs.readFileSync('_config.fomalhaut.yml','utf8');
+assert.match(themeCfg,/exclude:\r?\n\s+-\s+\/box\/astronomy\//,'pjax.exclude must bypass /box/astronomy/');
+console.log('PASS: syntax, 3D WebGL engine, trajectory provenance, instrument gaps/cutoff, three story stops, complete persistent state restoration, ARIA, prelaunch guard, and standalone fullscreen wiring');

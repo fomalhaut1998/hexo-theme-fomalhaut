@@ -32,7 +32,9 @@ function dark() {
     a = "180,184,240",
     r = "226,225,142",
     d = "226,225,224",
-    c = [];
+    c = [],
+    initialized = false;
+  if (!s) return;
 
   function f() {
     n = window.innerWidth, e = window.innerHeight, i = .216 * n, s.setAttribute("width", n), s.setAttribute("height", e)
@@ -52,15 +54,23 @@ function dark() {
     }, this.fadeOut = function () {
       this.fadingOut && (this.fadingOut = !(this.opacity < 0), this.opacity -= this.do / 2, (this.x > n || this.y < 0) && (this.fadingOut = !1, this.reset()))
     }, this.draw = function () {
-      if (h.beginPath(), this.giant) h.fillStyle = "rgba(" + a + "," + this.opacity + ")", h.arc(this.x, this.y, 2, 0, 2 * Math.PI, !1); else if (this.comet) {
-        h.fillStyle = "rgba(" + d + "," + this.opacity + ")", h.arc(this.x, this.y, 1.5, 0, 2 * Math.PI, !1); for (var t = 0; t < 30; t++)h.fillStyle = "rgba(" + d + "," + (this.opacity - this.opacity / 20 * t) + ")", h.rect(this.x - this.dx / 4 * t, this.y - this.dy / 4 * t - 2, 2, 2), h.fill()
-      } else h.fillStyle = "rgba(" + r + "," + this.opacity + ")", h.rect(this.x, this.y, this.r, this.r);
-      h.closePath(), h.fill()
+      if (this.giant) {
+        h.beginPath(), h.fillStyle = "rgba(" + a + "," + this.opacity + ")", h.arc(this.x, this.y, 2, 0, 2 * Math.PI, !1), h.closePath(), h.fill();
+      } else if (this.comet) {
+        h.beginPath(), h.fillStyle = "rgba(" + d + "," + this.opacity + ")", h.arc(this.x, this.y, 1.5, 0, 2 * Math.PI, !1), h.closePath(), h.fill();
+        for (var t = 0; t < 30; t++) {
+          var alpha = this.opacity - this.opacity / 20 * t;
+          if (alpha <= 0) break;
+          h.fillStyle = "rgba(" + d + "," + alpha + ")";
+          h.fillRect(this.x - this.dx / 4 * t, this.y - this.dy / 4 * t - 2, 2, 2);
+        }
+      } else {
+        h.fillStyle = "rgba(" + r + "," + this.opacity + ")";
+        h.fillRect(this.x, this.y, this.r, this.r);
+      }
     }, this.move = function () {
-      this.x += this.dx, this.y += this.dy, !1 === this.fadingOut && this.reset(), (this.x > n - n / 4 || this.y < 0) && (this.fadingOut = !0)
-    }, setTimeout(function () {
-      o = !1
-    }, 50)
+      this.x += this.dx, this.y += this.dy, !1 === this.fadingOut && this.reset(), (this.x > n - n / 4 || this.y < 0) && (this.fadingOut = !0);
+    };
   }
   function m(t) {
     return Math.floor(1e3 * Math.random()) + 1 < 10 * t
@@ -68,11 +78,29 @@ function dark() {
   function l(t, i) {
     return Math.random() * (i - t) + t
   }
-  f(), window.addEventListener("resize", f, !1), function () {
+  function ensureInit() {
+    if (initialized) return;
+    initialized = true;
+    f();
     h = s.getContext("2d");
-    for (var t = 0; t < i; t++) c[t] = new y, c[t].reset();
-    u()
-  }(), function () {
+    for (var idx = 0; idx < i; idx++) {
+      c[idx] = new y();
+      c[idx].reset();
+    }
+    setTimeout(function () { o = !1; }, 50);
+  }
+  var resizeTimer = null;
+  function onResize() {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      resizeTimer = null;
+      if (initialized) f();
+      if (typeof starSync === "function") starSync();
+    }, 150);
+  }
+  window.addEventListener("resize", onResize, { passive: true });
+  var starSync = null;
+  (function () {
     /* ---- 2026-10-04 性能修复：画布不可见就不画 ----
      * 原来这里是一句 function t() { ...data-theme == "dark" && u(); requestAnimationFrame(t) }()，
      * 循环只看主题、不看画布到底有没有在显示。于是用美化设置把星空关掉之后
@@ -89,37 +117,82 @@ function dark() {
      * 状态一变（切主题 / 开关星空 / resize / pjax）由 starInvalidate 重新起循环，
      * 与上面雪花那段是同一套路。停/起都不降频：暗色下的重绘间隔仍由 STAR_DRAW_INTERVAL 控制。
      */
-    var starOn = null, starRunning = false, startStar = null
-    function starVisible() {
-      if (starOn === null) starOn = window.getComputedStyle(s).display !== "none"
-      return starOn
-    }
-    function starInvalidate() { starOn = null; if (!starRunning && startStar) startStar() }
-    new MutationObserver(starInvalidate).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] })
-    new MutationObserver(starInvalidate).observe(s, { attributes: true, attributeFilter: ["style"] })
-    window.addEventListener("resize", starInvalidate, !1)
-    document.addEventListener("pjax:complete", starInvalidate)
-    /* ---- 2026-10-04 性能修复（第二轮）：重绘降到 30fps ----
-     * 暗色模式下星星数 = 0.216 * 视口宽（1440px 约 311 颗），每颗 move/fadeIn/fadeOut/draw
-     * 各一次 beginPath + arc/rect + fill，流星还要再画 30 个 rect —— 原来跟着屏幕刷新率
-     * 每帧全量重绘（60Hz 每秒 60 次，144Hz 每秒 144 次）。
-     * 星星本身漂得极慢（dx 只有 0.05~0.3px/帧），60fps 和 30fps 肉眼看不出差别，
-     * 所以这里限到 30fps：每帧仍按原逻辑走一遍，只是没到间隔就不重绘。
-     * 想调回原样：把 STAR_DRAW_INTERVAL 改成 0。
+    /* ---- 2026-12-07 星空底层调度优化（保留全部星星数、闪烁与流星效果）----
+     * 1. 零强制回流可见性判定：custom.css 仅在 [data-theme="dark"] 且视口 >768px 且
+     *    #universe 内联 display !== "none" 时显示星空，不再反复调用 getComputedStyle。
+     * 2. 真按帧间隔（30fps ≈ 33ms）定时唤醒 + 单帧 rAF 对齐 vsync：
+     *    不再在 90Hz/120Hz 屏幕上每 8~11ms 空跑 rAF 检查时间差，大幅降低空闲期主线程唤醒。
+     * 3. 首屏延后至 load 后 350ms 再初始化并起画（浅色/移动端零分配）；交互切模式时立刻响应。
      */
-    var STAR_DRAW_INTERVAL = 1000 / 30
-    var starLastDraw = -1e9   // 初值取负无穷：切到暗色后第一帧就立刻画，不用等 33ms
-    function starLoop(ts) {
-      /* 2026-10-05：条件不满足就整条循环退出（不再排下一帧），由 starInvalidate 重新拉起 */
-      if (!(document.documentElement.getAttribute("data-theme") == "dark" && starVisible())) { starRunning = false; return }
-      starRunning = true
-      if (ts === undefined) ts = (window.performance && performance.now) ? performance.now() : Date.now()
-      if (ts - starLastDraw >= STAR_DRAW_INTERVAL) { starLastDraw = ts; u() }
-      window.requestAnimationFrame(starLoop)
+    var STAR_DRAW_INTERVAL = 1000 / 30;
+    var starRunning = false;
+    var starRaf = null;
+    var starTimer = null;
+    var bootArmed = false;
+
+    function starCanRun() {
+      if (document.hidden) return false;
+      if (document.documentElement.getAttribute("data-theme") !== "dark") return false;
+      if (window.innerWidth <= 768) return false;
+      if (s.style && s.style.display === "none") return false;
+      return true;
     }
-    startStar = starLoop
-    starLoop()
-  }()
+
+    function starStop() {
+      starRunning = false;
+      if (starTimer !== null) { clearTimeout(starTimer); starTimer = null; }
+      if (starRaf !== null && window.cancelAnimationFrame) { window.cancelAnimationFrame(starRaf); starRaf = null; }
+    }
+
+    function starStep() {
+      starRaf = null;
+      if (!starCanRun()) { starStop(); return; }
+      ensureInit();
+      u();
+      starTimer = setTimeout(function () {
+        starTimer = null;
+        if (!starRunning || !starCanRun()) { starStop(); return; }
+        starRaf = window.requestAnimationFrame(starStep);
+      }, STAR_DRAW_INTERVAL);
+    }
+
+    function starStart() {
+      if (starRunning || !starCanRun()) return;
+      starRunning = true;
+      starRaf = window.requestAnimationFrame(starStep);
+    }
+
+    starSync = function () {
+      if (!starCanRun()) { starStop(); return; }
+      if (!bootArmed) return;
+      starStart();
+    };
+
+    function armBoot() {
+      if (bootArmed) return;
+      bootArmed = true;
+      starSync();
+    }
+
+    if (typeof MutationObserver !== "undefined") {
+      new MutationObserver(function () {
+        if (!bootArmed && starCanRun()) bootArmed = true;
+        starSync();
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+      new MutationObserver(function () {
+        if (!bootArmed && starCanRun()) bootArmed = true;
+        starSync();
+      }).observe(s, { attributes: true, attributeFilter: ["style"] });
+    }
+    document.addEventListener("visibilitychange", starSync);
+    document.addEventListener("pjax:complete", starSync);
+
+    if (document.readyState === "complete") {
+      setTimeout(armBoot, 350);
+    } else {
+      window.addEventListener("load", function () { setTimeout(armBoot, 350); }, { once: true });
+    }
+  })();
 };
 dark()
 /* 星空特效 end */
@@ -130,61 +203,70 @@ dark()
 document.addEventListener('pjax:complete', function () {
   if (document.getElementById('post-comment')) owoBig();
 });
-document.addEventListener('DOMContentLoaded', function () {
+function bootOwoBig() {
   if (document.getElementById('post-comment')) owoBig();
-});
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootOwoBig, { once: true });
+} else {
+  bootOwoBig();
+}
 
-// 表情放大
+// 表情放大（复用单一弹层 + 回收旧 Observer + 修复 Chrome 109+ 移除 e.path 导致的报错）
 function owoBig() {
+  var commentRoot = document.getElementById('post-comment');
+  if (!commentRoot) return;
+  if (window.__owoBigObserver) {
+    try { window.__owoBigObserver.disconnect(); } catch (e) {}
+    window.__owoBigObserver = null;
+  }
   let flag = 1, // 设置节流阀
-    owo_time = '', // 设置计时器
+    owo_time = null, // 设置计时器
     m = 3; // 设置放大倍数
-  // 创建盒子
-  let div = document.createElement('div'),
-    body = document.querySelector('body');
-  // 设置ID
-  div.id = 'owo-big';
-  // 插入盒子
-  body.appendChild(div)
+  let body = document.body;
+  let div = document.getElementById('owo-big');
+  if (!div) {
+    div = document.createElement('div');
+    div.id = 'owo-big';
+    body.appendChild(div);
+  }
+  div.style.display = 'none';
 
   // 构造observer
   let observer = new MutationObserver(mutations => {
-
     for (let i = 0; i < mutations.length; i++) {
       let dom = mutations[i].addedNodes,
         owo_body = '';
       if (dom.length == 2 && dom[1].className == 'OwO-body') owo_body = dom[1];
-      // 如果需要在评论内容中启用此功能请解除下面的注释
-      // else if (dom.length == 1 && dom[0].className == 'tk-comment') owo_body = dom[0];
       else continue;
 
       // 禁用右键（手机端长按会出现右键菜单，为了体验给禁用掉）
       if (document.body.clientWidth <= 768) owo_body.addEventListener('contextmenu', e => e.preventDefault());
       // 鼠标移入
       owo_body.onmouseover = (e) => {
-        if (flag && e.target.tagName == 'IMG') {
+        var target = e.target;
+        if (flag && target && target.tagName == 'IMG') {
           flag = 0;
           // 移入300毫秒后显示盒子
           owo_time = setTimeout(() => {
-            let height = e.path[0].clientHeight * m, // 盒子高
-              width = e.path[0].clientWidth * m, // 盒子宽
-              left = (e.x - e.offsetX) - (width - e.path[0].clientWidth) / 2, // 盒子与屏幕左边距离
-              top = e.y - e.offsetY; // 盒子与屏幕顶部距离
+            var rect = target.getBoundingClientRect();
+            let height = target.clientHeight * m, // 盒子高
+              width = target.clientWidth * m, // 盒子宽
+              left = rect.left - (width - target.clientWidth) / 2, // 盒子与屏幕左边距离
+              top = rect.top; // 盒子与屏幕顶部距离
 
             if ((left + width) > body.clientWidth) left -= ((left + width) - body.clientWidth + 10); // 右边缘检测，防止超出屏幕
             if (left < 0) left = 10; // 左边缘检测，防止超出屏幕
-            // 设置盒子样式
             div.style.cssText = `display:flex; height:${height}px; width:${width}px; left:${left}px; top:${top}px;`;
-            // 在盒子中插入图片
-            div.innerHTML = `<img src="${e.target.src}">`
+            div.innerHTML = `<img src="${target.src}">`;
           }, 300);
         }
       };
       // 鼠标移出隐藏盒子
-      owo_body.onmouseout = () => { div.style.display = 'none', flag = 1, clearTimeout(owo_time); }
+      owo_body.onmouseout = () => { div.style.display = 'none'; flag = 1; clearTimeout(owo_time); };
     }
-
-  })
-  observer.observe(document.getElementById('post-comment'), { subtree: true, childList: true })
+  });
+  window.__owoBigObserver = observer;
+  observer.observe(commentRoot, { subtree: true, childList: true });
 }
 /* 表情放大 end */

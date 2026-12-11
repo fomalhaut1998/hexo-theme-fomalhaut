@@ -53,7 +53,7 @@
   //     （见 source/css/site-inject.css 的 #rightside 块，2026-10-15 第三版），
   //     不再需要单独的 --theme-solid 计算。hover 仍是主题自带的浅橙 #FF7242。
   // 5) 字体
-  var ft = def(ls("font"), "LXGW");
+  var ft = def(ls("font"), "LXGWScreen");
   if (ft === "default") {
     // 系统默认字体栈：与 source/js/fomal.js 的 setFont 逐字一致。原来只写 -apple-system，
     // 这个关键字在 Windows 上不存在，会让只声明 var(--global-font) 的标题掉到浏览器默认字体。
@@ -70,10 +70,10 @@
   else { tag("aside-show", ":root{--layout-justify-content: unset; --aside-content-display: block;}"); }
   if (def(ls("asidePos"), "1") === "0") { tag("aside-pos", ":root{--first-child-order: 2; --recent-post-item-margin: 0px 0px 20px 1%;}"); }
   else { tag("aside-pos", ":root{--first-child-order: 0; --recent-post-item-margin: 0px 1% 20px 0px;}"); }
-  if (def(ls("nav"), "1") === "0") { tag("nav-display", ":root{--nav-visible-display:inline-flex;--nav-fixed-display:none;}"); }
-  else { tag("nav-display", ":root{--nav-visible-display:none;--nav-fixed-display:inline-flex;}"); }
+  if (def(ls("nav"), "1") === "0") { tag("nav-display", ":root{--nav-visible-display:inline-flex;--nav-fixed-display:none;--sticky-top:20px;}"); }
+  else { tag("nav-display", ":root{--nav-visible-display:none;--nav-fixed-display:inline-flex;--sticky-top:76px;}"); }
   if (def(ls("light"), "true") === "false") { tag("menu_shadow", ":root{--menu-shadow: none;}"); }
   else { tag("menu_shadow", ":root{--menu-shadow: 0 0 1px var(--theme-color);}"); }
-  var fp = document.getElementById("fps");
-  if (fp) fp.style.display = (def(ls("fpson"), "1") == 1) ? "block" : "none";
+  var fpOn = def(ls("fpson"), "1") == 1; d.classList.toggle("beauty-fps-off", !fpOn); var fp = document.getElementById("fps");
+  if (fp) fp.style.display = fpOn ? "block" : "none";
 })();

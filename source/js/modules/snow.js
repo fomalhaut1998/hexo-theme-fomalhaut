@@ -165,8 +165,13 @@
   d.addEventListener('visibilitychange', refresh); d.addEventListener('pjax:complete', refresh);
   w.addEventListener('resize', refresh);
   w.addEventListener('load', refresh); // 样式/首屏资源就绪后再次判断，不靠轮询。
-  d.addEventListener('transitionend', refresh);
-  d.addEventListener('animationend', refresh);
+  function onVisualEnd(event) {
+    var target = event && event.target;
+    if (target && target !== canvas && target !== d.documentElement) return;
+    refresh();
+  }
+  d.addEventListener('transitionend', onVisualEnd);
+  d.addEventListener('animationend', onVisualEnd);
   w.addEventListener('pagehide', function () { away = true; stop(); });
   w.addEventListener('pageshow', function () { away = false; refresh(); });
   w.addEventListener('storage', function (event) { if (event.key === 'snow' || event.key === null) refresh(); });

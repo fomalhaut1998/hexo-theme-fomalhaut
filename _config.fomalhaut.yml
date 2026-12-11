@@ -104,7 +104,7 @@ mathjax:
 # --------------------------------------
 
 # Favicon（網站圖標）
-favicon:
+favicon: /favicon.ico
 
 # Avatar (頭像)
 avatar:
@@ -1118,6 +1118,10 @@ note:
 pjax:
   enable: true
   exclude:
+    - /box/astronomy/
+    - /box/astronomy
+    - /box/astronomy/index.html
+    - /box/astronomy/voyager.html
 
 # Inject the css and script (aplayer/meting)
 aplayerInject:
@@ -1178,27 +1182,27 @@ inject:
   head:
     # - <meta name="referrer" content="no-referrer"/> # 禁止referrer：解决Vika图床出现403问题
     # - <link rel="stylesheet" href="/css/custom.css" media="defer" onload="this.media='all'"> # 常规css
-    # 预连接：首屏 5 个外部域名，提前完成 DNS+TCP+TLS，省下每域 1 个 RTT
-    - <link rel="preconnect" href="https://registry.npmmirror.com">
-    - <link rel="preconnect" href="https://registry.npmmirror.com" crossorigin> # FontAwesome 字体走 CORS
+    # 预连接：首屏最关键的 3 个外部域名（+ preconnect.pug 的 events.vercount.one 共 4 个，符合 ≤4 最佳实践）
+    - <link rel="preconnect" href="https://registry.npmmirror.com" crossorigin> # FontAwesome 字体与第三方库
     - <link rel="preconnect" href="https://npm.elemecdn.com">
     - <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin> # 字体 / 图片走公共 CDN
-    # 字体预加载：默认正文用霞鹜文楷，而它的 @font-face 写在 index.css 里，
-    # 不 preload 的话浏览器要等 CSS 解析完才发现它，关键链就成了 首页 → index.css → 字体。
-    # 注意：crossorigin 不能删 —— 字体按 CORS 模式取，少了它会被判定「凭据模式不匹配」而丢弃。
-    # 回滚：删掉这一行即可。
-    - <link rel="preload" as="font" type="font/woff2" href="https://cdn.jsdelivr.net/npm/@fontsource/lxgw-wenkai-tc@5/files/lxgw-wenkai-tc-chinese-traditional-400-normal.woff2" crossorigin>
-    - <link rel="preconnect" href="https://sdk.51.la">
-    - <link rel="preconnect" href="https://sdk.51.la" crossorigin> # 灵雀监控走 CORS
-    - <link rel="dns-prefetch" href="https://at.alicdn.com">
+    # 2026-12-07 字体按需分包：将 1.73 MB 霞鹜文楷Screen.woff2 通过 cn-font-split 切为 unicode-range 分片，
+    # 托管于同源 /fonts/lxgw-screen/（HTTP/2/3 + immutable 缓存），仅预加载含首页标题 ASCII 字符的 2 个极小分片（共 52 KB）。
+    - <link rel="preload" as="font" type="font/woff2" href="/fonts/lxgw-screen/8be189b0a4.woff2" crossorigin>
+    - <link rel="preload" as="font" type="font/woff2" href="/fonts/lxgw-screen/e01d93fc16.woff2" crossorigin>
+    - <link rel="stylesheet" href="/fonts/lxgw-screen/result.css?v=20261207">
+    - <link rel="dns-prefetch" href="https://sdk.51.la">
+    # - <link rel="dns-prefetch" href="https://at.alicdn.com"> # 2026-12-07 4 个阿里 iconfont 已合并自托管为 /js/iconfont-sprite.min.js
     - <link rel="dns-prefetch" href="https://lib.baomitu.com">
+    # 侧栏日历/倒计时样式（由 widget.yml 移入 head，避免 body 中出现阻塞渲染的 stylesheet）
+    - <link rel="stylesheet" href="/css/aside-calendar.css?v=20261002">
     # 文章统计页（网站 › 文章统计，/tags/）专用样式。选择器都带 #page:has(#posts-echart) 守卫，
     # 所以全站注入也只在该页生效；:has() 不支持时整块失效，页面退回主题原样。
-    - <link rel="stylesheet" href="/css/stats.css?v=20261005">
+    - <link rel="stylesheet" href="/css/stats.css?v=20261005" media="print" onload="this.media='all'">
     # Twikoo 评论美化（站点独立样式，不改主题源码）：表单/列表/交互统一到主题色与卡片语言。
     # 源文件 source/css/twikoo.css；只写 Twikoo 2.x 的 .tk-* 类名，配色派生自 --theme-color。
     # 回滚：删掉这一行即可（备份 bak/announcement-20261004-twikoo-ui/before/_config.fomalhaut.yml）。
-    - <link rel="stylesheet" href="/css/twikoo.css?v=20261018-owo">
+    - <link rel="stylesheet" href="/css/twikoo.css?v=20261025-owo3" media="print" onload="this.media='all'">
     # 已移除 Element-UI CSS（236KB，head 同步阻塞）：全站仅 fomal.js 的 15 处 $notify 用到，已改由 /js/notify.js 承担
     # - <link rel="stylesheet" href="https://registry.npmmirror.com/element-ui/2.15.7/files/lib/theme-chalk/index.css"> # 引入组件库
     # 综合美化模块样式引入
@@ -1206,7 +1210,6 @@ inject:
     - <style id="rightSide"></style> # 侧边栏
     - <style id="transPercent"></style> # 透明度调节
     - <style id="bgFilterParam"></style> # 背景滤镜
-    - <span id="fps" aria-hidden="true"></span> # 帧率检测（纯装饰，读屏不播报）
     - <style id="defineBg">:root{--default-bg:url(https://picsum.photos/id/1015/1920/1080);--darkmode-bg:url(https://picsum.photos/id/1044/1920/1080);--mobileday-bg:url(https://picsum.photos/id/1018/1920/1080);--mobilenight-bg:url(https://picsum.photos/id/1039/1920/1080);}</style> # 默认背景（内联兜底：即使 fomal.js 未执行，首屏也有背景图；运行时会被 fomal.js 覆盖）
     # 注意：夜间那张的地址必须与 source/js/modules/settings.js 的 resetBg_() 逐字一致 ——
     # 运行时覆盖前浏览器已按这里的值下过一份，URL 不一致就会同一张图下两份。
@@ -1219,14 +1222,16 @@ inject:
     # 上面那些空的 <style id="themeColor"></style> / #rightSide / #transPercent / #bgFilterParam
     # / #defineBg / #menu_shadow / #nav-display / #aside-show / #aside-pos 是"运行时空槽"：
     # 由右下角美化面板的 JS 在运行时往里写 CSS，不能删、不能挪位置。
-    - <link rel="stylesheet" href="/css/site-inject.css?v=20261015-fps4">
+    - <link rel="stylesheet" href="/css/site-inject.css?v=20261208-navflex2">
     # 导航磨砂底色与工具区间距（独立覆盖；保留主题导航显示/折叠逻辑）
     - <link rel="stylesheet" href="/css/navigation.css?v=20261011-nav3">
+    # ── 移动端首页轮播图与悬浮控件精修（仅 ≤768px 生效，不阻塞桌面首屏）──
+    - '<link rel="stylesheet" href="/css/mobile-home-polish.css?v=20261207-fix3" media="(max-width: 768px)">'
     # ── 手机端抽屉菜单改版（站点独立样式，不改主题源码）────────────────────────
     # source/css/mobile-drawer.css：#sidebar-menus 的层级 / 统计胶囊 / 图标底衬 /
     # 手风琴二级菜单 / 极光底色 / 深色适配，配色全部由 --theme-color 派生。
     # 回滚：删掉这一行即可（配置备份 bak/20261007-mobile-drawer/before/_config.fomalhaut.yml）
-    - <link rel="stylesheet" href="/css/mobile-drawer.css?v=20261008"> # 改这个文件记得把 ?v= 一起提版本，否则手机端会吃缓存
+    - '<link rel="stylesheet" href="/css/mobile-drawer.css?v=20261207-a11y1" media="(max-width: 900px)">' # 仅窄屏生效，不阻塞桌面首屏渲染
     # ── 头像呼吸灯跟随主题色（同名 @keyframes 覆盖，不改主题源码）─────────────────
     # source/css/avatar-glow.css：把 custom.css:1442-1470 写死的 #9ff2d2 / #39c5bb
     # 换成从 --theme-color 派生；电脑端作者卡与手机抽屉头像共用同一套动画。
@@ -1237,16 +1242,16 @@ inject:
     # 左侧日期轨 + 右侧卡片、卡片左侧主题色装饰条、有序列表序号改成圆角小方块、
     # 最新一条右上角挂一枚胶囊；配色全部由 --theme-color / --font-color / --card-bg 派生，
     # 主题色和明暗模式跟着变，不写死颜色。
-    # source/js/timeline-archive.js 负责结构：拆日期 → 挂 id → 插年份分隔器 → 造头部锚点；
+    # source/js/timeline-archive.js 负责结构与交互：拆日期 → 挂 id → 动态年份分隔器 → 头部年份筛选胶囊 → 均衡分页（#page / #year hash 状态同步）；
     # 头部＝起止日期 · 历时天数（约 X 年 Y 个月）· 更新天数（日期卡数）· 记录条数（正文条目数）· 年份数；
-    # 年份胶囊只写「N 条」，底部细条＝该年条数占全部条数的比例（悬停有完整提示）。
+    # 年份胶囊支持按年份筛选（「全部」+ 各年份），底部细条＝该年条数占全部条数的比例（悬停有完整提示）。
     # 只读主题渲染好的 DOM，不新增任何网络请求。
     # 只在 /site/time/ 生效：两层守卫（#article-container 里只有这一条 timeline + 条目数 ≥ 8），
     # CSS 选择器又全部带 .tl-ready（JS 确认通过后才加），任一环节缺失就整块失效、退回主题原样。
     # 改 css/js 记得把下面两个 ?v= 一起提版本。回滚：删掉下面两行即可
     # （配置备份 bak/20261009-timeline-archive/before/_config.fomalhaut.yml）。
-    - <link rel="stylesheet" href="/css/timeline-archive.css?v=20261011d">
-    - <script defer src="/js/timeline-archive.js?v=20261011b"></script>
+    - <link rel="stylesheet" href="/css/timeline-archive.css?v=20261206-page1" media="print" onload="this.media='all'">
+    - <script defer src="/js/timeline-archive.js?v=20261206-page1"></script>
     # ── 关于页改版（站点独立样式 + 脚本，不改主题源码）──────────────────────────
     # source/css/about-page.css：/personal/about/ 专用外观，全部选择器以 .ab2 开头；
     #   含 Hero、6 张线路卡、实测参数对照表、技术栈六层分层、个人档案卡 + 昵称由来列表。
@@ -1255,16 +1260,16 @@ inject:
     #   页面静置 5 分钟静默复测一轮；找不到 .ab2 线路卡时整段直接 return，别的页面零开销。
     # 改这两个文件记得把 ?v= 一起提版本。回滚：删掉下面两行即可
     # （页面源码备份 bak/2026-10-04-about-redesign/before/index.md）。
-    - <link rel="stylesheet" href="/css/about-page.css?v=20261006">
+    - <link rel="stylesheet" href="/css/about-page.css?v=20261006" media="print" onload="this.media='all'">
     # ── 公告栏线路延时徽标（站点独立脚本，不改主题源码）────────────────────────
     # source/js/inject/ping-route-boot.js 放可调参数；ping-route.js 在每条线路胶囊后
     # 插一个 <span class="a-ms">，显示「本机 → 该线路」一次网络往返（如 82ms）。
     # 全部在 window.load 之后错开探测，不进首屏关键路径；样式在 site-inject.css 的 annoV2 块。
     # 回滚：删掉下面这两行即可（不需要清 public/）。
-    - <script src="/js/inject/ping-route-boot.js"></script> # 延时探测参数（必须在 ping-route.js 之前执行）
-    - <script src="/js/inject/ping-route.js"></script> # 公告栏线路延时徽标
-    - <script src="/js/inject/beauty-boot.js?v=20261015-solid3"></script> # 美化模块首屏预置（原内联 beautyBoot）
-    - <script src="/js/inject/right-menu-state-boot.js"></script> # 侧栏「右键模式」按钮状态同步
+    - <script defer src="/js/inject/ping-route-boot.js"></script> # 延时探测参数（load 后触发，不阻塞首屏解析）
+    - <script defer src="/js/inject/ping-route.js?v=20261207-p2"></script> # 公告栏线路延时徽标（可见时触发 + sessionStorage 短期缓存）
+    - <script src="/js/inject/beauty-boot.js?v=20261206-p0"></script> # 美化模块首屏预置（原内联 beautyBoot）
+    - <script defer src="/js/inject/right-menu-state-boot.js?v=20261207-fix1"></script> # 侧栏「右键模式」按钮状态同步
     # ── 全站日间 / 夜间首屏预置（站点独立脚本，不改主题源码）────────────────────
     # source/js/inject/daynight-boot.js：访客没手动选过深浅色时，按当天真实日出日落定模式（有手动
     #   选择就完全不动）。修「夜间模式点『随便逛逛』跳转后变回白天」—— 那段逻辑原本只挂在日历卡上，
@@ -1278,7 +1283,7 @@ inject:
     #   themeKey 访客的手动选择存在哪个 localStorage 键，默认 'theme'（与主题内联脚本 / shell.js 一致）。
     # 这一行必须在 daynight-boot.js 之前执行；回滚就把下面两行一起删掉。
     - <script>window.fomalNightConfig=window.fomalNightConfig||{enabled:true,latLng:null,themeKey:'theme'}</script> # 日夜自动模式旋钮
-    - <script src="/js/inject/daynight-boot.js?v=20261014-nightboot2"></script> # 全站日夜首屏预置
+    - <script src="/js/inject/daynight-boot.js?v=20261122-tzguard"></script> # 全站日夜首屏预置
     # ── 首页副标题打字机「丝滑版」（站点独立脚本 + 样式，不改主题源码）────────────
     # 主题 subtitle.pug 调 Typed.js 时是 typeSpeed:150 的逐字硬蹦；source/js/inject/typewriter.js
     # 在 <head> 抢先定义同签名的 window.Typed，主题就直接用本实现，也不再从 CDN 拉 typed.min.js。
@@ -1317,28 +1322,38 @@ inject:
     #   没有这段 JSON 时卡片照常渲染、只是少了分类与时长。数据构建期算好，页面零额外请求。
     # 改 css/js 记得把下面两个 ?v= 一起提版本。回滚：删掉下面两行即可
     # （配置备份 bak/20261012-archive-cards/before/_config.fomalhaut.yml）。
-    - <link rel="stylesheet" href="/css/archive-page.css?v=20261018-scrollfix">
+    - <link rel="stylesheet" href="/css/archive-page.css?v=20261206-p1" media="print" onload="this.media='all'">
     - <script defer src="/js/inject/archive-page.js?v=20261018-scrollfix"></script>
 
   bottom:
     - <script defer charset="UTF-8" id="LA_COLLECT" src="https://sdk.51.la/js-sdk-pro.min.js"></script> # 51la统计（+defer 解除阻塞）
     - <script defer src="https://sdk.51.la/perf/js-sdk-perf.min.js" crossorigin="anonymous"></script> # 灵雀监控（+defer 解除阻塞）
     - <script defer src="/js/51la.js"></script> # 统计
-    - <script src="https://registry.npmmirror.com/jquery/3.6.0/files/dist/jquery.min.js"></script> # jQuery
-    - <script>window.jQuery || document.write('<script src="/js/jquery.min.js"><\/script>')</script> # jQuery 本地兜底（CDN 失效时不至于让 fomal.js 整个中断）
+    # 已彻底移除 jQuery 3.6.0（87KB 同步阻塞 + document.write）：全站 cursor.js / nav.js / reading.js 已迁至原生 DOM API
+    # - <script src="https://registry.npmmirror.com/jquery/3.6.0/files/dist/jquery.min.js"></script>
+    # - <script>window.jQuery || document.write('<script src="/js/jquery.min.js"><\/script>')</script>
     # - <script async src="https://registry.npmmirror.com/vue/2.6.14/files/dist/vue.min.js"></script> # VUE（92KB，15 处 $notify 已由 /js/notify.js 承担，故移除）
     # - <script async src="https://registry.npmmirror.com/element-ui/2.15.7/files/lib/index.js"></script> # ElementUI（577KB，同上，已移除）
     - <script async src="https://registry.npmmirror.com/clipboard/2.0.10/files/dist/clipboard.min.js"></script> # 分享按钮依赖
+    # 顶部进度条 pace.js：在 async 加载 pace.min.js 前同步写入 paceOptions，关闭 eventLag（防加载完后卡 2–6s）、
+    # elements / ajax / restartOnPushState / restartOnRequestAfter（防 PJAX 二次重启与后台 XHR 误触发）；
+    # PJAX 切页与首屏 DCL 超时收口由 pace-pjax.js 统一接管。
+    - <script>window.paceOptions={eventLag:false,elements:false,ajax:false,restartOnPushState:false,restartOnRequestAfter:false,minTime:180,ghostTime:80};</script>
     - <script async src="https://npm.elemecdn.com/pace-js@1.2.4/pace.min.js"></script> # 顶部进度条js
-    - <script defer src="/js/winbox.bundle.min.js"></script> # winbox
-    - <script async src="//at.alicdn.com/t/c/font_3586335_hsivh70x0fm.js"></script> # js图标引入1
-    - <script async src="//at.alicdn.com/t/c/font_3636804_glcijzcpx7f.js"></script> # js图标引入2
-    - <script async src="//at.alicdn.com/t/c/font_3612150_gkavascgf3n.js"></script> # js图标引入3
-    - <script async src="//at.alicdn.com/t/c/font_5239918_ta23cg9gek.js"></script> # js图标引入4
+    - <script defer src="/js/inject/pace-pjax.js?v=20261207-pace1"></script> # Pace PJAX 联动与防卡死收口
+    # winbox.bundle.min.js 已改由 settings-lazy.js 在首次打开美化面板时按需加载（省 15.6 KB）
+    # 2026-12-07 合并精简 4 个阿里 iconfont 包（517KB/127图标 → 1个同源 200KB/55实际使用图标，保留 5239918>3612150>3636804>3586335 覆盖优先级）
+    # 还原：注释下一行并取消下方 4 行注释（原 4 包已备份于 bak/20261207-perf-tier2/iconfont/）
+    - <script defer src="/js/iconfont-sprite.min.js?v=20261207-p2"></script> # 合并精简后的站内 SVG 图标雪碧图
+    # - <script defer src="//at.alicdn.com/t/c/font_3586335_hsivh70x0fm.js"></script> # js图标引入1
+    # - <script defer src="//at.alicdn.com/t/c/font_3636804_glcijzcpx7f.js"></script> # js图标引入2
+    # - <script defer src="//at.alicdn.com/t/c/font_3612150_gkavascgf3n.js"></script> # js图标引入3
+    # - <script defer src="//at.alicdn.com/t/c/font_5239918_ta23cg9gek.js"></script> # js图标引入4
     # - <script async src="https://cdn.wpon.cn/2022-sucai/Gold-ingot.js"></script> # 新年元宝
     - <canvas id="universe"></canvas> # 星空画布
     - <canvas id="snow"></canvas> # 雪花画布
-    - <script defer src="/js/notify.js"></script> # 轻量通知，替代 Vue + Element-UI
+    - <span id="fps" aria-hidden="true"></span> # 帧率检测（纯装饰，读屏不播报；置于 body 避免截断 <head>）
+    - <script defer src="/js/notify.js?v=20261207-fix1"></script> # 轻量通知，替代 Vue + Element-UI
     - <script defer src="/js/lunar.js"></script> # 农历 / 二十四节气换算（festival.js 依赖，必须排在它前面）
     # ↓↓↓ 站点自有 JS：2026-10-03 把原来近 3000 行的 /js/fomal.js 拆成了下面这些文件。
     # 加载顺序 = 依赖顺序：data/ 是两个纯数据模型（页脚计时器要用），modules/ 各自独立，
@@ -1346,31 +1361,38 @@ inject:
     - <script defer src="/js/data/voyager1.js"></script> # 旅行者1号距离模型（页脚计时器依赖）
     - <script defer src="/js/data/holidays.js"></script> # 法定休息日判断（页脚计时器依赖）
     - <script defer src="/js/modules/console-art.js"></script> # 控制台字符画
-    - <script defer src="/js/modules/shell.js?v=20261011-stage3"></script> # 快捷键拦截/夜间动画/恶搞标题/搜索框修复/手机滚动条
-    - <script defer src="/js/modules/snow.js?v=20261010-snow1"></script> # 自然雪片与底部薄积雪
-    - <script defer src="/js/modules/effects.js?v=20261010-snow1"></script> # 星空/表情放大
-    - <script defer src="/js/modules/reading.js?v=20261015-fps2"></script> # 阅读进度条/FPS
-    - <script defer src="/js/modules/nav.js?v=20261005-scroll1"></script> # 导航栏标题/首屏欢迎语/随便逛逛/分享
-    - <script defer src="/js/modules/cursor.js?v=20261015-fps2"></script> # 小猫咪/右键菜单/听话鼠标
-    - <script defer src="/js/modules/footer-time.js?v=20261006"></script> # 页脚计时器
-    - <script defer src="/js/modules/appearance-fonts.js?v=20261010-preview1"></script> # 字体共用预览与加载保护
-    - <script defer src="/js/modules/appearance-backgrounds.js?v=20261011-bgflash1"></script> # 背景图库/预览与加载保护
+    - <script defer src="/js/modules/shell.js?v=20261207-fix2"></script> # 快捷键拦截/夜间动画/恶搞标题/搜索框修复/手机滚动条
+    - <script defer src="/js/modules/snow.js?v=20261206-p1"></script> # 自然雪片与底部薄积雪
+    - <script defer src="/js/modules/effects.js?v=20261207-p2"></script> # 星空/表情放大
+    - <script defer src="/js/modules/reading.js?v=20261207-fix1"></script> # 阅读进度条/FPS
+    - <script defer src="/js/modules/nav.js?v=20261208-navflex2"></script> # 导航栏标题/欢迎信息(含访客归属地修复+疑似代理不污染日历坐标)/随便逛逛/分享
+    - <script defer src="/js/modules/cursor.js?v=20261207-perf1"></script> # 小猫咪/右键菜单/听话鼠标
+    - <script defer src="/js/modules/footer-time.js?v=20261207-a11y1"></script> # 页脚计时器
     - <script defer src="/js/modules/fireflies.js?v=20261010-fireflies1"></script> # 萤火虫微光（默认关闭，低密度）
     - <script defer src="/js/modules/ripple.js?v=20261014-ripple1"></script> # 点击涟漪（第 4 个互动挂件，默认关闭，跟随主题色）
-    - <script defer src="/js/modules/settings.js?v=20261015-custom1"></script> # 美化模块（右下角齿轮设置面板，最大的一块）
-    - <script defer src="/js/fomal.js"></script> # 站点主引导：模块地图 + 控制台策略 + 全局入口清单
+    # 美化设置面板按需加载：首屏仅执行轻量状态同步，点开美化按钮时再串行加载 winbox + appearance-fonts + appearance-backgrounds + settings（省 ~111 KB）
+    - <script defer src="/js/inject/settings-lazy.js?v=20261207-fix1"></script>
+    - <script defer src="/js/fomal.js?v=20261206-p2"></script> # 站点主引导：模块地图 + 控制台策略 + 全局入口清单
     - <script defer src="/js/wechat-qr.js"></script> # 微信二维码点击弹层展示（同页灯箱，不跳转/不下载）
     - <script defer src="/js/festival.js"></script> # 节日提醒卡片（左上角通知）
     - <script defer src="/js/author-status.js"></script> # 侧栏头像状态胶囊：按时间/节假日自动切换（放假/上班/下班/睡觉）
-    - <script defer src="/js/stats.js?v=20261005"></script> # 文章统计页（/tags/）：emoji 标题拆成分节头 + 三张 echarts 跟随主题色/明暗模式
+    - <script defer src="/js/stats.js?v=20261206-fix1"></script> # 文章统计页（/tags/）：emoji 标题拆成分节头 + 三张 echarts 跟随主题色/明暗模式
     - <script defer src="/js/footer-music.js?v=20261005"></script> # 页脚「猜你想看」右下空位补一条「听点音乐」→ /life/music/（八音盒）
-    - <script defer src="/js/pjax-guard.js?v=20261005"></script> # 修 pjax 选择器不匹配：/tags/ 图表容器 id 导致换页退回整页刷新 + 加载遮罩一直转圈
-    - <script defer src="/js/inject/search-lazy.js?v=20261011b"></script> # Algolia 搜索按需加载：空闲预取 + 点开才执行（省 88KB 压缩流量 / 277KB 解析，见 source/js/inject/search-lazy.js）
-    - <script src="/js/inject/scroll-gap-fix.js?v=20261011"></script> # 锚点跳转补偿：常驻顶栏留 70px
-    - <script src="/js/inject/webinfo-card.js"></script> # 小站资讯卡：KPI 数字滚动 + 运行天数
-    - <script src="/js/inject/ft-ad-extra.js"></script> # 页脚友链补一个「广告位招租」
-    - <script src="/js/inject/pc-local-link.js"></script> # 版权卡「文章链接」显示当前域名
+    - <script defer src="/js/pjax-guard.js?v=20261207-perf1"></script> # 修 pjax 选择器不匹配：/tags/ 图表容器 id 导致换页退回整页刷新 + 加载遮罩一直转圈
+    # ── 表情面板连点（站点独立脚本，不改 Twikoo 与主题源码）─────────────────────
+    # source/js/inject/twikoo-owo-keep-open.js：Twikoo 2.x 的 OwO 表情面板点一个表情就
+    # 自动收起（onItemClick() 末尾固定 toggle('OwO-open')，2.x 没有配置项能关掉），
+    # 这里在 document 冒泡阶段把 .OwO-open 补回来，于是可以连续点多个表情；
+    # 点 😀 图标、点面板外、点发送/预览，照常收起。插入逻辑仍由 Twikoo 本体负责。
+    # 回滚：删掉这一行即可（改前备份 bak/20261025-owo-keep-open/before/_config.fomalhaut.yml）。
+    - <script defer src="/js/inject/twikoo-owo-keep-open.js?v=20261025-keep2"></script>
+    - <script defer src="/js/inject/search-lazy.js?v=20261207-p2"></script> # Algolia 搜索按需加载：悬停/聚焦预取 + 点开才执行（省 88KB 压缩流量 / 277KB 解析，见 source/js/inject/search-lazy.js）
+    - <script defer src="/js/inject/scroll-gap-fix.js?v=20261011"></script> # 锚点跳转补偿：常驻顶栏留 70px（+defer 解除阻塞）
+    - <script defer src="/js/inject/webinfo-card.js"></script> # 小站资讯卡：KPI 数字滚动 + 运行天数（+defer 解除阻塞）
+    - <script defer src="/js/inject/ft-ad-extra.js?v=20261207-a11y1"></script> # 页脚友链补一个「广告位招租」（+defer 解除阻塞）
+    - <script defer src="/js/inject/pc-local-link.js"></script> # 版权卡「文章链接」显示当前域名（+defer 解除阻塞）
     - <script defer src="/js/inject/about-route-probe.js?v=20261006"></script> # 关于页线路卡「实时延迟」徽标（.ab2 作用域）
+    - <script defer src="/js/inject/reveal.js?v=20261207-fix1"></script> # 原生 IntersectionObserver 卡片入场渐显（替代 wow.js + animate.min.css）
 
     # 公告栏 meta 数据条的填充脚本（数字来自侧栏「小站资讯」卡，卡不在或还没渲染就保持 —）
     - |
@@ -1398,8 +1420,8 @@ CDN:
 
   option:
     # main_css:
-    main: /js/main.js?v=20261005-scroll1
-    utils: /js/utils.js?v=20261005-scroll1
+    main: /js/main.js?v=20261206-p1
+    utils: /js/utils.js?v=20261206-p2
     # translate: https://cdn.tianli0.top/npm/js-heo@1.0.6/translate/tw_cn.js
     # local_search:
     # algolia_js:
@@ -1437,7 +1459,9 @@ CDN:
     # fireworks:
     # click_heart:
     # ClickShowText:
-    fontawesomeV6: https://registry.npmmirror.com/@fortawesome/fontawesome-free/6.0.0/files/css/all.min.css
+    # 2026-12-07 自托管 FA6 样式以补齐 font-display:swap（字体文件仍指向 registry.npmmirror.com，外观零变化）
+    # 原配置：https://registry.npmmirror.com/@fortawesome/fontawesome-free/6.0.0/files/css/all.min.css
+    fontawesomeV6: /css/fa6-all.min.css?v=20261207
     # flickr_justified_gallery_js: https://cdn.staticfile.org/flickr-justified-gallery/2.1.2/fjGallery.min.js
     # flickr_justified_gallery_css: https://cdn.staticfile.org/flickr-justified-gallery/2.1.2/fjGallery.min.css
     aplayer_css: https://registry.npmmirror.com/aplayer/1.10.1/files/dist/APlayer.min.css
@@ -1452,7 +1476,7 @@ CDN:
 # wowjs动画特效
 # see https://www.npmjs.com/package/hexo-butterfly-wowjs
 wowjs:
-  enable: true #控制动画开关。true是打开，false是关闭
+  enable: false # 已改由原生 IntersectionObserver（source/js/inject/reveal.js）替代，省去 ~80KB animate.min.css + wow.min.js + 50ms 轮询
   priority: 10 #过滤器优先级
   mobile: false #移动端是否启用，默认移动端禁用
   animateitem:

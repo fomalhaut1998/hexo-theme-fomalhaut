@@ -239,6 +239,7 @@
     var accent = statsCss(statsThemeRgb())
     var line = statsLine(false)
     var muted = statsMuted()
+    var narrow = window.innerWidth <= 600
 
     // —— 文章发布折线 ——
     var posts = statsChart('postsChart')
@@ -312,7 +313,12 @@
           markLine: {
             symbol: 'none',
             lineStyle: { color: statsSoft(0.55), width: 1, type: 'dashed' },
-            label: { color: muted, fontSize: 11, formatter: '平均 {c}' },
+            label: {
+              color: muted,
+              fontSize: 11,
+              position: narrow ? 'insideEndTop' : 'end',
+              formatter: '平均 {c}'
+            },
             data: [{
               type: 'average',
               name: '平均值',
@@ -329,16 +335,20 @@
     if (cats) {
       var palette = statsPalette()
       var pieSeries = {
-        radius: ['20%', '66%'],
-        center: ['50%', '45%'],
+        radius: narrow ? ['16%', '48%'] : ['20%', '66%'],
+        center: narrow ? ['50%', '39%'] : ['50%', '45%'],
         roseType: 'area',
         itemStyle: {
           borderRadius: 6,
           borderColor: statsCardBg(),
           borderWidth: 2
         },
-        label: { color: statsText(), fontSize: 12, formatter: '{b} {c}' },
-        labelLine: { length: 10, length2: 12, lineStyle: { color: statsLine(true), width: 1.3 } },
+        label: { color: statsText(), fontSize: narrow ? 11 : 12, formatter: '{b} {c}' },
+        labelLine: {
+          length: narrow ? 6 : 10,
+          length2: narrow ? 6 : 12,
+          lineStyle: { color: statsLine(true), width: 1.3 }
+        },
         emphasis: { itemStyle: { shadowBlur: 18, shadowColor: statsSoft(0.45) } }
       }
       // echarts.init(el, themeMode) 把主题调色板烘进了每个数据项的视觉里，光改顶层
@@ -350,12 +360,13 @@
         color: palette,
         tooltip: statsTooltip({ formatter: '{b}：{c} 篇（{d}%）' }),
         legend: {
-          top: 'bottom',
+          top: 'auto',
+          bottom: narrow ? 4 : 0,
           icon: 'circle',
-          itemWidth: 9,
-          itemHeight: 9,
-          itemGap: 16,
-          textStyle: { color: muted, fontSize: 12 },
+          itemWidth: narrow ? 8 : 9,
+          itemHeight: narrow ? 8 : 9,
+          itemGap: narrow ? 10 : 16,
+          textStyle: { color: muted, fontSize: narrow ? 11 : 12 },
           inactiveColor: line
         },
         series: [pieSeries]
@@ -408,6 +419,20 @@
     schedule(120)
     schedule(700)
   })
+
+  // 视口跨断点缩放（桌面 <-> 手机）时自适应重排三张图表并 resize
+  var statsResizeTimer = null
+  window.addEventListener('resize', function () {
+    if (!statsPageReady()) return
+    clearTimeout(statsResizeTimer)
+    statsResizeTimer = setTimeout(function () {
+      restyleCharts()
+      ;['postsChart', 'tagsChart', 'categoriesChart'].forEach(function (name) {
+        var c = statsChart(name)
+        if (c && typeof c.resize === 'function') c.resize()
+      })
+    }, 150)
+  }, { passive: true })
 
   // 主题色（右上角调色盘）/ 明暗模式变化后重画
   function watchTheme() {

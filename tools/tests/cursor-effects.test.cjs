@@ -16,7 +16,13 @@ function setup({ cats = true, cursors = true, scroll = 1000, saved = {} } = {}) 
     target.events = new Map();
     target.addEventListener = (name, fn) => {
       if (!target.events.has(name)) target.events.set(name, []);
-      target.events.get(name).push(fn);
+      if (!target.events.get(name).includes(fn)) target.events.get(name).push(fn);
+    };
+    target.removeEventListener = (name, fn) => {
+      const list = target.events.get(name);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
     };
     target.emit = (name, event = {}) => {
       for (const fn of target.events.get(name) || []) fn({ type: name, ...event });
@@ -732,7 +738,7 @@ test('cat keeps bottom clock, no-scroll boundary, resize, PJAX and click-through
   e.document.emit('pjax:complete'); e.settle(); cat = e.cat();
   assert.equal(nextRope.style.height, '675px');
   e.document.emit('pjax:complete'); e.settle();
-  assert.equal(nextRope.events.get('click.nekoScroll').length, 1);
+  assert.equal(nextRope.events.get('click').length, 1);
   assert.ok(cat.isConnected);
   assert.equal(cat.style.top, '625px');
   assert.equal(e.intervals.length, 1);
@@ -972,18 +978,18 @@ test('cat PJAX while disabled keeps replacement nodes hidden and does not restar
   assert.equal(e.root.classList.contains('beauty-neko-off'), true);
   if (e.cat()) assert.equal(e.cat().style.display, 'none');
   assert.equal(e.frames.size, 0); assert.equal(e.activeIntervals.size, 0);
-  rope.emit('click.nekoScroll');
+  rope.emit('click');
   assert.equal(e.window.scrollY, 1500);
   assert.deepEqual(listenerCounts(e), listeners);
   e.ctx.setNekoEnabled(true); e.settle();
   assert.equal(e.cat().style.display, 'block');
   assert.equal(e.cat().style.top, '625px'); assert.equal(rope.style.height, '675px');
-  assert.equal(rope.events.get('click.nekoScroll').length, 1);
-  assert.equal(e.cat().events.get('click.nekoScroll').length, 1);
+  assert.equal(rope.events.get('click').length, 1);
+  assert.equal(e.cat().events.get('click').length, 1);
   assert.equal(e.activeIntervals.size, 1);
   assert.equal(countNodes(e, el => el.classList.contains('neko')), 1);
-  e.cat().emit('click.nekoScroll'); assert.equal(e.window.scrollY, 0, 'cat click binding resumes');
-  e.window.scrollY = 1500; rope.emit('click.nekoScroll');
+  e.cat().emit('click'); assert.equal(e.window.scrollY, 0, 'cat click binding resumes');
+  e.window.scrollY = 1500; rope.emit('click');
   assert.equal(e.window.scrollY, 0, 'rope click binding resumes');
 });
 
@@ -1006,8 +1012,8 @@ test('repeated effect toggles retain single nodes, once-bound listeners and at m
   assert.equal(e.cursor.layer, layer); assert.equal(e.cursor.cursor, cursor);
   assert.equal(e.cursor.observer, observer); assert.equal(e.observers.length, 1);
   assert.deepEqual(listenerCounts(e), listeners);
-  assert.equal(cat.events.get('click.nekoScroll').length, 1);
-  assert.equal(e.rope.events.get('click.nekoScroll').length, 1);
+  assert.equal(cat.events.get('click').length, 1);
+  assert.equal(e.rope.events.get('click').length, 1);
   assert.equal(countNodes(e, el => el.classList.contains('neko')), 1);
   assert.equal(countNodes(e, el => el.id === 'cursor-position'), 1);
   assert.equal(countNodes(e, el => el.id === 'cursor'), 1);

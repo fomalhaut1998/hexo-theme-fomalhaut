@@ -1,0 +1,132 @@
+/* ============================================================================
+ * source/css/mobile-home-polish.css —— 移动端轮播图与窄屏布局精修（≤768px）
+ * ----------------------------------------------------------------------------
+ * 1. 修复 hexo-butterfly-swiper 在 ≤600px 下因 margin-top:110px 与 translateY(-50%)
+ *    导致的顶部大片空白、封面图被裁剪及分页圆点压住标题/按钮的问题，并隔离非当前页防透字；
+ * 2. 抬高文章头图 #post-info 避免末行压住白色波浪（保留左下角 #fps 帧率监测胶囊，遵循美化面板开关）；
+ * 保持主题原生的顶部 .pace 胶囊进度条与 #rightside 按钮圆角/尺寸不变。
+ * 仅在 ≤768px 视口生效，不改动桌面端任何样式。
+ * ========================================================================== */
+
+@media screen and (max-width: 768px) {
+  /* 移动端文章头图元信息抬高至波浪（40px）之上，避免末行文字压住白色波浪 */
+  #page-header.post-bg #post-info {
+    bottom: 48px !important;
+  }
+}
+
+/* 修复 600px 以下首页轮播图：使用 ID 选择器压过晚加载的 swiperstyle.css，彻底消除顶部裁空与分页点重叠 */
+@media screen and (max-width: 600px) {
+  #swiper_container.blog-slider {
+    min-height: 0 !important;
+    height: auto !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding: 14px 14px 12px !important;
+    background: transparent !important;
+  }
+
+  #swiper_container .blog-slider__item {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  /* 彻底隔离 Swiper fade 模式下非当前页（无 crossFade 时旧页会保持内联 opacity:1），防止日期/文案与当前页重叠 */
+  #swiper_container .blog-slider__item:not(.swiper-slide-active) {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  #swiper_container .blog-slider__item:not(.swiper-slide-active) .blog-slider__content > *,
+  #swiper_container .blog-slider__item:not(.swiper-slide-active) .blog-slider__img img {
+    opacity: 0 !important;
+  }
+
+  #swiper_container .blog-slider__item.swiper-slide-active {
+    visibility: visible !important;
+  }
+
+  #swiper_container .blog-slider__img {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9;
+    transform: none !important;
+    -webkit-transform: none !important;
+    padding: 0 !important;
+    margin: 0 0 12px 0 !important;
+    border-radius: 14px !important;
+  }
+
+  #swiper_container .blog-slider__img img {
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 14px !important;
+  }
+
+  #swiper_container .blog-slider__pagination,
+  #swiper_container .blog-slider__pagination.swiper-pagination-clickable.swiper-pagination-bullets {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    -webkit-transform: none !important;
+    width: 100% !important;
+    margin: 14px 0 2px !important;
+    padding: 0 !important;
+    display: flex !important;
+    justify-content: center;
+    align-items: center;
+  }
+
+  #swiper_container .blog-slider__pagination .swiper-pagination-bullet {
+    height: 7px !important;
+    width: 7px !important;
+    margin: 0 4px !important;
+  }
+
+  #swiper_container .blog-slider__pagination .swiper-pagination-bullet-active {
+    height: 7px !important;
+    width: 22px !important;
+  }
+
+  #swiper_container .blog-slider__content {
+    margin-top: 0 !important;
+    padding: 0 2px !important;
+    text-align: left !important;
+  }
+
+  /* 注意不要在此覆盖 opacity，否则会压过 swiperstyle.css 对非当前页的 opacity:0；用 color 控制柔和度 */
+  #swiper_container .blog-slider__code {
+    font-size: 12.5px;
+    color: color-mix(in srgb, var(--font-color) 65%, transparent) !important;
+    margin-bottom: 4px !important;
+  }
+
+  #swiper_container .blog-slider__title {
+    font-size: 1.08rem !important;
+    margin-bottom: 8px !important;
+    -webkit-line-clamp: 2 !important;
+  }
+
+  #swiper_container .blog-slider__text {
+    font-size: 0.86rem !important;
+    margin-bottom: 14px !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  #swiper_container .blog-slider__button {
+    display: inline-flex !important;
+    width: 100%;
+    padding: 9px 16px !important;
+    border-radius: 10px !important;
+    font-weight: 600;
+    font-size: 0.9rem;
+    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--theme-color, #39c5bb) 50%, transparent);
+  }
+}

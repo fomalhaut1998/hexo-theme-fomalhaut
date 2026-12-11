@@ -2,32 +2,36 @@
 /**
  * ai-chat-inject —— 博客 AI 助手（站点级注入器，不改主题源码）
  * ---------------------------------------------------------------------------
- * 作用：在每个 HTML 页面的 </body> 之前注入两样东西——
- *   1) <script id="ai-chat-boot">window.AI_CHAT_CONFIG = {...}</script>
- *      配置来自 _config.fomalhaut.yml 的 ai_chat: 段（也支持站点 _config.yml）。
- *      API Key 优先取 ai_chat.api_key，为空时读 ai_chat.api_key_file
- *      （默认 .ai-chat-key，已在 .gitignore 里，不会进仓库）。
- *   2) <script defer src="/js/ai-chat.js"></script>   —— 前端本体。
- *
- * 为什么用注入器而不是主题 pug：右侧部件由主题模板渲染，改它要动 themes/ 下的源码；
- * 本文件在站点根 scripts/ 里，hexo.load() 阶段执行，不参与渲染，属于站点侧改动。
+ * 作用：
+ *   1) 通过 Hexo generator 生成一份可缓存的共享配置 /js/ai-chat-config.js
+ *      （包含 _config.fomalhaut.yml 的 ai_chat: 配置与 system_prompt，
+ *       不再把 ~10 KB 配置内联复制到全站 200+ 个 HTML 里）。
+ *   2) 默认始终走同源代理 /api（页面与产物里不落明文 API Key）；
+ *      仅当显式传入环境变量 AI_CHAT_DIRECT=1（且未设置 DEEPSEEK_API_KEY）
+ *      并存在本地 Key 时才直连，避免本地 hexo generate 意外泄露 .ai-chat-key。
+ *   3) 在每个带 #rightside 的 HTML 的 </body> 前仅注入 ~185 B 入口指针 +
+ *      极轻量 /js/inject/ai-chat-lazy.js：首屏先挂出完全一致的「AI」按钮，
+ *      真正点击时才按需下载 ai-chat-config.js 与 62 KB 的 ai-chat.js。
  *
  * 关闭方式：_config.fomalhaut.yml → ai_chat.enable: false（或删掉整个 ai_chat 段）。
  */
 
 'use strict';
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
 const MARK = 'ai-chat-boot';
-const SCRIPT_SRC = '/js/ai-chat.js';
+const CONFIG_ROUTE = 'js/ai-chat-config.js';
+const CONFIG_URL = '/' + CONFIG_ROUTE;
+const APP_SRC = '/js/ai-chat.js';
+const LAZY_SRC = '/js/inject/ai-chat-lazy.js';
 
-/** 给前端本体带一个版本号（源文件 mtime + 字节数）。
- *  没有它的话浏览器会一直吃缓存：改完 ai-chat.js，访客（包括自己）刷新页面拿到的还是旧脚本。 */
-function scriptVer() {
+/** 给静态脚本带版本号（源文件 mtime + 字节数），改完即失效浏览器缓存。 */
+function fileVer(relPath) {
   try {
-    const st = fs.statSync(path.join(hexo.base_dir || process.cwd(), 'source/js/ai-chat.js'));
+    const st = fs.statSync(path.join(hexo.base_dir || process.cwd(), relPath));
     return '?v=' + Math.floor(st.mtimeMs).toString(36) + '-' + st.size.toString(36);
   } catch (e) { return ''; }
 }
@@ -37,7 +41,7 @@ const DEFAULTS = {
   api_base: 'https://api.deepseek.com',
   api_key: '',
   api_key_file: '.ai-chat-key',
-  // —— 部署（Vercel）模式：构建环境里有 DEEPSEEK_API_KEY 时前端不内联真 key，改走同源代理 ——
+  // 同源代理（Vercel /api/chat/completions）：默认始终走代理，前端产物不含真 key
   proxy_api_base: '/api',
   proxy_key_stub: 'via-proxy',
   model: 'deepseek-chat',
@@ -68,6 +72,52 @@ function resolveKey(baseDir, cfg) {
   }
 }
 
+/** 生成全站共享的 window.AI_CHAT_CONFIG 脚本与内容哈希版本号。 */
+function buildConfigAsset() {
+  const themeCfg = (hexo.theme && hexo.theme.config) || {};
+  const siteCfg = (hexo.config && hexo.config.ai_chat) || {};
+  const userCfg = themeCfg.ai_chat || {};
+  const cfg = Object.assign({}, DEFAULTS, userCfg, siteCfg);
+  if (cfg.enable === false) return null;
+
+  // 安全默认：一律走同源代理 /api；仅当显式设置 AI_CHAT_DIRECT=1（且未配 DEEPSEEK_API_KEY）才允许本地直连
+  const allowDirect = String(process.env.AI_CHAT_DIRECT || '').trim() === '1';
+  const envKey = String(process.env.DEEPSEEK_API_KEY || '').trim();
+  const localKey = allowDirect ? resolveKey(hexo.base_dir || process.cwd(), cfg) : '';
+  if (!allowDirect || envKey || !localKey) {
+    cfg.api_base = cfg.proxy_api_base || '/api';
+    cfg.api_key = cfg.proxy_key_stub || 'via-proxy';
+    cfg.proxied = true;
+  } else {
+    cfg.api_key = localKey;
+  }
+  delete cfg.api_key_file;
+  cfg.has_key = !!cfg.api_key;
+
+  const json = JSON.stringify(cfg)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028|\u2029/g, '');
+  const script = 'window.AI_CHAT_CONFIG=' + json + ';\n';
+  const hash = crypto.createHash('sha1').update(script).digest('hex').slice(0, 10);
+  return {
+    script: script,
+    cfgUrl: CONFIG_URL + '?v=' + hash
+  };
+}
+
+// 1) 生成单份可缓存的共享配置 JS（全站复用，不再每页内联 10 KB）
+hexo.extend.generator.register('ai_chat_config', function () {
+  try {
+    const asset = buildConfigAsset();
+    if (!asset) return [];
+    return [{ path: CONFIG_ROUTE, data: asset.script }];
+  } catch (err) {
+    try { hexo.log.warn('[ai-chat] 生成共享配置失败：' + (err && err.message)); } catch (e) {}
+    return [];
+  }
+});
+
+// 2) 每页仅注入极小入口指针 + 懒加载器（点击「AI」按钮时再拉取配置与本体）
 hexo.extend.filter.register('after_render:html', function (html) {
   try {
     if (typeof html !== 'string' || html.indexOf('</body>') === -1) return html;
@@ -75,28 +125,16 @@ hexo.extend.filter.register('after_render:html', function (html) {
     // 只有带右侧部件的页面才注入（没有 #rightside 就没有挂载点）
     if (!/id\s*=\s*["']?rightside["'\s>]/.test(html)) return html;
 
-    const themeCfg = (hexo.theme && hexo.theme.config) || {};
-    const siteCfg = (hexo.config && hexo.config.ai_chat) || {};
-    const userCfg = themeCfg.ai_chat || {};
-    const cfg = Object.assign({}, DEFAULTS, userCfg, siteCfg);
-    if (cfg.enable === false) return html;
-    const envKey = String(process.env.DEEPSEEK_API_KEY || '').trim();
-    const localKey = resolveKey(hexo.base_dir || process.cwd(), cfg);
-    // 代理优先：没有本地真 key（或构建环境显式给了 key）时走同源代理，页面里不出现真 key
-    if (envKey || !localKey) {
-      cfg.api_base = cfg.proxy_api_base || '/api';
-      cfg.api_key = cfg.proxy_key_stub || 'via-proxy';
-      cfg.proxied = true;
-    } else {
-      cfg.api_key = localKey;
-    }
-    cfg.has_key = !!cfg.api_key;
+    const asset = buildConfigAsset();
+    if (!asset) return html;
 
-    const json = JSON.stringify(cfg)
-      .replace(/</g, '\\u003c')          // 防止 </script> 提前闭合
-      .replace(/\u2028|\u2029/g, '');   // 行分隔符会让整个脚本语法错误
-    const boot = '<script id="' + MARK + '">window.AI_CHAT_CONFIG=' + json + ';</script>'
-      + '<script defer src="' + SCRIPT_SRC + scriptVer() + '"></script>';
+    const meta = JSON.stringify({
+      cfg: asset.cfgUrl,
+      app: APP_SRC + fileVer('source/js/ai-chat.js')
+    }).replace(/</g, '\\u003c');
+
+    const boot = '<script id="' + MARK + '">window.__AI_CHAT_LAZY__=' + meta + ';</script>'
+      + '<script defer src="' + LAZY_SRC + fileVer('source/js/inject/ai-chat-lazy.js') + '"></script>';
     return html.replace(/<\/body>/i, boot + '</body>');
   } catch (err) {
     try { hexo.log.warn('[ai-chat] 注入失败：' + (err && err.message)); } catch (e) {}

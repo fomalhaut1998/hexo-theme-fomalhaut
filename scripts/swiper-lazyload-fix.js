@@ -24,7 +24,10 @@
  *
  * 修法：在 页面加载完成 / pjax 完成 / Swiper 重建循环克隆（MutationObserver 监听
  *      .blog-slider__wrp 子节点增删）之后，补一次 window.lazyLoadInstance.update()，
- *      把后来插入的 <img> 登记进 LazyLoad。
+ *      把后来插入的 <img> 登记进 LazyLoad；同时校验 Swiper 实例的容器宽度与每个滑块的
+ *      swiperSlideOffset 是否与真实 offsetLeft 一致（防止异步 swiper.min.css /
+ *      swiperstyle.css 晚到或侧栏显隐切宽后 fade 偏移错位把当前页挤到最右侧），
+ *      失配时自动触发 swiper.update() 自愈，并用 ResizeObserver 跟踪容器尺寸变化。
  *
  * 卸载：删除本文件即可，不产生任何其它构建产物依赖。
  */
@@ -35,27 +38,108 @@ const SWIPER_LAZY_FIX_SCRIPT = `<script id="swiper-lazyload-fix">
   if (window.__swiperLazyFix) return;
   window.__swiperLazyFix = true;
 
+  function syncLayout () {
+    try {
+      var c = document.getElementById('swiper_container');
+      if (!c) return;
+      var sw = c.swiper;
+      if (!sw || sw.destroyed || !sw.initialized || typeof sw.update !== 'function') return;
+      var wrp = c.querySelector('.blog-slider__wrp');
+      var slides = sw.slides;
+      if (!wrp || !slides || !slides.length) return;
+
+      var cw = c.clientWidth;
+      if (!cw) return;
+      var wcs = window.getComputedStyle ? window.getComputedStyle(wrp) : null;
+      if (wcs && wcs.display && wcs.display.indexOf('flex') === -1 && wcs.display.indexOf('box') === -1) return;
+
+      var cs = window.getComputedStyle ? window.getComputedStyle(c) : null;
+      var padL = cs ? (parseFloat(cs.paddingLeft) || 0) : 0;
+      var padR = cs ? (parseFloat(cs.paddingRight) || 0) : 0;
+      var expectedW = Math.max(0, cw - padL - padR);
+      if (!expectedW) return;
+
+      var need = Math.abs((sw.width || 0) - expectedW) > 1.5;
+      if (!need && slides.length > 1) {
+        var isHoriz = typeof sw.isHorizontal === 'function' ? sw.isHorizontal() : true;
+        for (var i = 0; i < slides.length; i++) {
+          var el = slides[i];
+          if (!el) continue;
+          var actualOffset = isHoriz ? el.offsetLeft : el.offsetTop;
+          if (typeof el.swiperSlideOffset !== 'number' || Math.abs(el.swiperSlideOffset - actualOffset) > 1.5) {
+            need = true;
+            break;
+          }
+        }
+      }
+      if (need) sw.update();
+    } catch (e) {}
+  }
+
+  function scheduleLayoutSync () {
+    if (window.__swiperLayoutRaf) return;
+    var raf = window.requestAnimationFrame;
+    if (typeof raf === 'function') {
+      window.__swiperLayoutRaf = raf(function () {
+        window.__swiperLayoutRaf = 0;
+        syncLayout();
+      });
+    } else {
+      syncLayout();
+    }
+  }
+
+  function watchSwiperStyles () {
+    try {
+      var links = document.querySelectorAll('link[rel="stylesheet"][href*="swiper"]');
+      for (var i = 0; i < links.length; i++) {
+        var lk = links[i];
+        if (lk.__swiperStyleWatched) continue;
+        lk.__swiperStyleWatched = true;
+        if (lk.media && lk.media !== 'all') {
+          lk.addEventListener('load', function () {
+            setTimeout(scheduleLayoutSync, 0);
+            setTimeout(scheduleLayoutSync, 80);
+          }, { once: true });
+        }
+      }
+    } catch (e) {}
+  }
+
   function sync () {
     try {
       var inst = window.lazyLoadInstance;
       if (inst && typeof inst.update === 'function') inst.update();
     } catch (e) {}
+    try {
+      var c = document.getElementById('swiper_container');
+      if (c && window.pjax && typeof window.pjax.refresh === 'function' && c.querySelector('a[href]:not([data-pjax-state])')) {
+        window.pjax.refresh(c);
+      }
+    } catch (e) {}
+    scheduleLayoutSync();
   }
 
-  function burst () {
-    [0, 120, 300, 700, 1500, 2600].forEach(function (d) { setTimeout(sync, d); });
+  function disconnectObservers () {
+    try { if (window.__swiperLazyMo) window.__swiperLazyMo.disconnect(); } catch (e) {}
+    try { if (window.__swiperLazyRo) window.__swiperLazyRo.disconnect(); } catch (e) {}
+    clearTimeout(window.__swiperLazyTimer);
+    clearTimeout(window.__swiperLayoutTimer);
+    window.__swiperLazyMo = null;
+    window.__swiperLazyWrp = null;
+    window.__swiperLazyRo = null;
+    window.__swiperLazyRoTarget = null;
   }
 
-  // 1) 首次加载 + 站内 pjax 返回后：等异步的 data-pjax 脚本（swiper_init.js）跑完再补登记
-  document.addEventListener('pjax:complete', burst);
-  window.addEventListener('load', burst);
-  if (document.readyState !== 'loading') burst();
-  else document.addEventListener('DOMContentLoaded', burst);
-
-  // 2) Swiper 重建循环克隆时会增删 .blog-slider__wrp 的子节点（pjax 换页后容器会被替换，故持续重挂）
-  setTimeout(function watchWrp () {
+  function bindWrp () {
+    watchSwiperStyles();
+    var c = document.getElementById('swiper_container');
     var wrp = document.querySelector('.blog-slider__wrp');
-    if (wrp && wrp !== window.__swiperLazyWrp) {
+    if (!wrp) {
+      if (window.__swiperLazyMo || window.__swiperLazyRo) disconnectObservers();
+      return;
+    }
+    if (wrp !== window.__swiperLazyWrp) {
       try { if (window.__swiperLazyMo) window.__swiperLazyMo.disconnect(); } catch (e) {}
       window.__swiperLazyWrp = wrp;
       try {
@@ -66,8 +150,32 @@ const SWIPER_LAZY_FIX_SCRIPT = `<script id="swiper-lazyload-fix">
         window.__swiperLazyMo.observe(wrp, { childList: true });
       } catch (e) {}
     }
-    setTimeout(watchWrp, 800);
-  }, 800);
+    if (c && c !== window.__swiperLazyRoTarget && typeof ResizeObserver === 'function') {
+      try { if (window.__swiperLazyRo) window.__swiperLazyRo.disconnect(); } catch (e) {}
+      window.__swiperLazyRoTarget = c;
+      try {
+        window.__swiperLazyRo = new ResizeObserver(function () {
+          clearTimeout(window.__swiperLayoutTimer);
+          window.__swiperLayoutTimer = setTimeout(scheduleLayoutSync, 60);
+        });
+        window.__swiperLazyRo.observe(c);
+      } catch (e) {}
+    }
+  }
+
+  function burst () {
+    bindWrp();
+    [0, 120, 300, 700, 1500, 2600].forEach(function (d) {
+      setTimeout(function () { bindWrp(); sync(); }, d);
+    });
+  }
+
+  // 1) 首次加载 + 站内 pjax 返回后：按事件挂载 Observer 并补登记，取代原来的 800ms 永久轮询
+  document.addEventListener('pjax:send', disconnectObservers);
+  document.addEventListener('pjax:complete', burst);
+  window.addEventListener('load', burst);
+  if (document.readyState !== 'loading') burst();
+  else document.addEventListener('DOMContentLoaded', burst);
 })();
 </script>`;
 

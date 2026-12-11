@@ -1,6 +1,6 @@
 {
   "name": "hexo-theme-fomalhaut",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "description": "Fomalhaut —— 基于 Butterfly 深度二次开发的 Hexo 主题（卡片式 UI / 多线路分流 / PWA / 美化面板 / 全站自定义注入）",
   "main": "package.json",
   "scripts": {

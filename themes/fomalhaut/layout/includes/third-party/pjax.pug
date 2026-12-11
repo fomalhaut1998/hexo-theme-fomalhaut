@@ -3,7 +3,7 @@ if theme.pjax.exclude
   each val in theme.pjax.exclude
     - pjaxExclude = pjaxExclude + `:not([href="${val}"])`
 
-- let pjaxSelectors = ['head > title','#config-diff','#body-wrap','#rightside-config-hide','#rightside-config-show','#web_bg','.js-pjax', 'body > title', '#app', '#tag-echarts', '#posts-echart', '#categories-echarts']
+- let pjaxSelectors = ['head > title','#config-diff','#body-wrap','#rightside-config-hide','#rightside-config-show','.js-pjax', '#app', '#tag-echarts', '#posts-echart', '#categories-echarts']
 
 - let choose = theme.comments.use
 if choose
@@ -12,17 +12,22 @@ if choose
   if choose.includes('Utterances') || choose.includes('Giscus')
     - pjaxSelectors.unshift('link[rel="canonical"]')
 
-script(src=url_for(theme.asset.pjax))
 script.
   let pjaxSelectors = !{JSON.stringify(pjaxSelectors)}
-
-  var pjax = new Pjax({
-    elements: '!{pjaxExclude}',
-    selectors: pjaxSelectors,
-    cacheBust: false,
-    analytics: !{theme.google_analytics ? true : false},
-    scrollRestoration: false
-  })
+  var pjax = null
+  const initPjaxInstance = function () {
+    if (pjax || typeof Pjax !== 'function') return
+    pjax = new Pjax({
+      elements: '!{pjaxExclude}',
+      selectors: pjaxSelectors,
+      cacheBust: false,
+      analytics: !{theme.google_analytics ? true : false},
+      scrollRestoration: false
+    })
+    window.pjax = pjax
+  }
+  if (typeof Pjax === 'function') initPjaxInstance()
+  else document.addEventListener('DOMContentLoaded', initPjaxInstance, { once: true })
 
   document.addEventListener('pjax:send', function () {
 
@@ -35,7 +40,9 @@ script.
       window[name] = null
     })
 
-    typeof preloader === 'object' && preloader.initLoading()
+    // 不再在 PJAX 切页时拉起全屏 #loading-box 遮罩，改用纯 CSS transition-delay: 120ms 轻量提示
+    const $bodyWrap = document.getElementById('body-wrap')
+    $bodyWrap && $bodyWrap.classList.add('is-pjax-loading')
     document.getElementById('rightside').style.cssText = "opacity: ''; transform: ''"
     
     if (window.aplayers) {
@@ -82,10 +89,13 @@ script.
     // prismjs
     typeof Prism === 'object' && Prism.highlightAll()
 
-    typeof preloader === 'object' && preloader.endLoading()
+    const $bodyWrap = document.getElementById('body-wrap')
+    $bodyWrap && $bodyWrap.classList.remove('is-pjax-loading')
   })
 
   document.addEventListener('pjax:error', (e) => {
+    const $bodyWrap = document.getElementById('body-wrap')
+    $bodyWrap && $bodyWrap.classList.remove('is-pjax-loading')
     if (e.request.status === 404) {
       pjax.loadUrl('/404.html')
     }

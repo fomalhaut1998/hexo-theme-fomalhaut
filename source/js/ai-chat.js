@@ -266,6 +266,8 @@
     st.id = STYLE_ID;
     st.textContent = CSS;
     document.head.appendChild(st);
+    var stubSt = document.getElementById('ai-chat-btn-style');
+    if (stubSt && stubSt.parentNode) stubSt.parentNode.removeChild(stubSt);
   }
 
   // 按钮挂在右侧竖排的「常显」组 #rightside-config-show 里，紧跟设置齿轮之后，
@@ -531,8 +533,14 @@
     var sel = ['#article-container', '.post-content', '#article', '.article-container', '#post', '.post-body',
       '#page', '#archive', '#tag', '#category', '#board', '.page-content', '#content-inner'];
     for (var i = 0; i < sel.length; i++) {
-      var n = qs(sel[i]);
-      if (n && trim(n.innerText).length > 40) { text = trim(n.innerText); node = n; break; }
+      var list = document.querySelectorAll(sel[i]);
+      for (var k = 0; k < list.length; k++) {
+        var n = list[k];
+        // 排除美化设置小窗（#meihuaBox 内也有同名的 #article-container）及 AI 面板自身
+        if (n.closest && n.closest('#meihuaBox, .winbox, #' + PANEL_ID)) continue;
+        if (trim(n.innerText).length > 40) { text = trim(n.innerText); node = n; break; }
+      }
+      if (text) break;
     }
     if (!text) {
       // 有些自定义页（例如「天文馆」）整页正文都在同源 iframe 里，innerText 看不到 —— 单独取一次
@@ -1108,12 +1116,21 @@
   }
 
   function init() {
+    if (window.__AI_CHAT_READY__) return;
+    window.__AI_CHAT_READY__ = true;
     ensureStyle();
     ensureButton();
     watchRightside();
-    // 空闲时（或按钮被碰到时）提前把面板建好，见 prewarm() 的注释
-    if (window.requestIdleCallback) window.requestIdleCallback(function () { prewarm(); }, { timeout: 2500 });
-    else setTimeout(prewarm, 1500);
+    var openOnInit = !!window.__AI_CHAT_OPEN_ON_INIT__;
+    window.__AI_CHAT_OPEN_ON_INIT__ = false;
+    if (openOnInit) {
+      openPanel();
+    } else if (window.requestIdleCallback) {
+      // 空闲时（或按钮被碰到时）提前把面板建好，见 prewarm() 的注释
+      window.requestIdleCallback(function () { prewarm(); }, { timeout: 2500 });
+    } else {
+      setTimeout(prewarm, 1500);
+    }
     document.addEventListener('click', onDocClick, false);
     document.addEventListener('keydown', onDocKey, false);
     document.addEventListener('input', function (e) {
@@ -1128,17 +1145,15 @@
         if (pn) paintSel(pn);
       }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] });
     } catch (e) {}
-    // pjax：右侧部件被整体替换，重新挂按钮；面板挂在 body 上不受影响，但要切回新页面的历史
-    if (window.jQuery) {
-      window.jQuery(document).on('pjax:send', function () { closePanel(); });
-      window.jQuery(document).on('pjax:complete', function () {
-        closePanel();
-        var p = document.getElementById(PANEL_ID);
-        if (p) p.removeAttribute('data-page');
-        ensureButton();
-        watchRightside();
-      });
-    }
+    // pjax：使用原生事件（全站已移除 jQuery），右侧部件被整体替换时重新挂按钮，面板切回新页历史
+    document.addEventListener('pjax:send', function () { closePanel(); });
+    document.addEventListener('pjax:complete', function () {
+      closePanel();
+      var p = document.getElementById(PANEL_ID);
+      if (p) p.removeAttribute('data-page');
+      ensureButton();
+      watchRightside();
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, false);

@@ -9,9 +9,13 @@ public/
 .idea
 themes/fomalhaut/.git
 .ai-chat-key
+.baidu-tongji.json
+.baidu-tongji.json.tmp
 
 # ===== 2026-10-04 追加：本地调试残留与备份，不进仓库 =====
 # DSH 调试会话产生的临时文件、日志、浏览器 profile
+.dsh/
+.local/
 .dsh-*
 .tmp-*
 tmp-*

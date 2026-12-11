@@ -36,5 +36,8 @@
   }
   document.addEventListener("pjax:complete", function () { apply(); wrap(); });
   function boot() { wrap(); apply(); }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+  boot();
+  if (document.readyState !== "complete") {
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
+  }
 })();

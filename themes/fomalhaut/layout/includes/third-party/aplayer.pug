@@ -1,3 +1,39 @@
-link(rel='stylesheet' href=url_for(theme.asset.aplayer_css) media="print" onload="this.media='all'")
-script(src=url_for(theme.asset.aplayer_js))
-script(src=url_for(theme.asset.meting_js))
+//- 【按需加载 2026-12-06】原模板因开启 PJAX 而在全站每页同步加载 APlayer.min.css + APlayer.min.js + Meting.min.js。
+//- 现改为仅当页面（含 PJAX 切入的 /life/music/）实际出现 .aplayer 或 meting-js 元素时才按需加载，非音乐页零开销。
+script.
+  (function () {
+    if (window.__ensureAPlayer) return;
+    var cfg = !{JSON.stringify({ css: url_for(theme.asset.aplayer_css), js: url_for(theme.asset.aplayer_js), meting: url_for(theme.asset.meting_js) })};
+    var loading = null;
+    function loadScript(src) {
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.body.appendChild(s);
+      });
+    }
+    function ensureAPlayer() {
+      if (!document.querySelector('.aplayer, meting-js')) return;
+      // 首次加载完成后自动执行 loadMeting()；若此前已载入过，则由 pjax.pug:82 统一在 pjax:complete 调用，避免重复初始化
+      if (typeof window.loadMeting === 'function') return;
+      if (loading) return loading;
+      if (!document.querySelector('link[data-aplayer-lazy]')) {
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = cfg.css;
+        link.setAttribute('data-aplayer-lazy', '1');
+        document.head.appendChild(link);
+      }
+      loading = loadScript(cfg.js)
+        .then(function () { return loadScript(cfg.meting); })
+        .then(function () { if (typeof window.loadMeting === 'function') window.loadMeting(); })
+        .catch(function () { loading = null; });
+      return loading;
+    }
+    window.__ensureAPlayer = ensureAPlayer;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureAPlayer, { once: true });
+    else ensureAPlayer();
+    document.addEventListener('pjax:complete', ensureAPlayer);
+  })();

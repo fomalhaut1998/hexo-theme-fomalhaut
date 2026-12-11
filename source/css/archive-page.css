@@ -30,7 +30,7 @@
   --ar-soft: color-mix(in srgb, var(--font-color) 6%, transparent);
   --ar-dim: color-mix(in srgb, var(--font-color) 58%, transparent);
   --ar-accent: var(--theme-color, #39c5bb);
-  --ar-glass: color-mix(in srgb, var(--card-bg, #fff) 74%, transparent);
+  --ar-glass: color-mix(in srgb, var(--card-bg, #fff) 92%, transparent);
   --ar-nav-h: 0px;
 }
 
@@ -48,8 +48,6 @@
   border: 1px solid var(--ar-line);
   border-radius: var(--ar-radius);
   background: var(--ar-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 #archive.ar-ready .ar-dist-head,
@@ -192,8 +190,6 @@
   border: 1px solid var(--ar-line);
   border-radius: 14px;
   background: var(--ar-glass);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 6px 20px -14px rgba(0, 0, 0, 0.5);
 }
 
@@ -285,8 +281,6 @@
   border: 1px solid var(--ar-line);
   border-radius: 12px;
   background: var(--ar-glass);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 #archive.ar-ready .ar-year-num,
@@ -446,8 +440,6 @@
   border-radius: var(--ar-radius);
   overflow: hidden;
   background: var(--ar-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 2px 10px -6px rgba(0, 0, 0, 0.35);
   transition: transform 0.26s cubic-bezier(0.2, 0.7, 0.3, 1),
               border-color 0.26s, box-shadow 0.26s;

@@ -20,20 +20,25 @@
 /* ------------------------------ 阅读进度 ------------------------------ */
 /* 原 fomal.js 1-33 行，原样搬运，未改逻辑 */
 /* 阅读进度 start */
+var __pctBound = false;
+function bindPercentScroll() {
+  if (__pctBound) return;
+  __pctBound = true;
+  window.addEventListener('scroll', percent, { passive: true });
+}
 document.addEventListener('pjax:complete', function () {
-  window.onscroll = percent;
+  bindPercentScroll();
   // pjax 会换掉 #rightside-container（#go-up 在其中），缓存的「已经写过什么」要作废
   __pctLast = -1; __pctTop = false;
 });
-document.addEventListener('DOMContentLoaded', function () {
-  window.onscroll = percent;
-});
-/* ---- 2026-10-04 性能修复：滚动回调合流到一个帧一次 ----
- * percent() 原来直接挂在 window.onscroll 上：触控板一次滑动会在一帧里发几十个
- * scroll 事件，每个事件都跑一整轮「读 6 个布局值 → 写 style / innerHTML」，
- * 等于一帧里强制同步布局几十次 —— 滚动顿挫的主因之一。
- * 现在用 rAF 合流（一帧最多算一次），并且只在百分比数字真的变了才写 DOM。
- * __pctLast = -1 表示「还没写过」，-1 与 0~94 都不冲突。
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bindPercentScroll, { once: true });
+} else {
+  bindPercentScroll();
+}
+/* ---- 2026-10-04 / 2026-12-06 性能修复：被动滚动 + rAF 合流 + 先读后写零回流 ----
+ * 只在右键菜单确实打开时才关闭它，避免每次滚动都在读取布局前写 DOM 引发强制同步回流；
+ * 同时移除对 jQuery $('.rmMask') 的依赖。
  */
 var __pctTick = 0;
 var __pctLast = -1;
@@ -49,33 +54,41 @@ function percent() {
 }
 
 function percentUpdate() {
+  // 读阶段：先统一读取滚动几何，避免在写入 DOM 之后读布局触发强制同步回流
+  var docEl = document.documentElement;
+  var a = window.scrollY || docEl.scrollTop || 0;
+  var b = Math.max(
+    document.body ? document.body.scrollHeight : 0,
+    docEl.scrollHeight,
+    document.body ? document.body.offsetHeight : 0,
+    docEl.offsetHeight,
+    document.body ? document.body.clientHeight : 0,
+    docEl.clientHeight
+  ) - docEl.clientHeight;
+  var result = b > 0 ? Math.round(a / b * 100) : 0;
+  var btn = document.querySelector("#go-up");
 
-  // 先让菜单栏消失
+  // 写阶段 1：仅在右键菜单确实打开时才关闭，平常滚动零 DOM 写入
   try {
-    rmf.showRightMenu(false);
-    $('.rmMask').attr('style', 'display: none');
-  } catch (err) {
+    if (typeof rmf !== 'undefined' && rmf.isOpen) {
+      rmf.showRightMenu(false);
+    }
+  } catch (err) {}
 
-  }
-
-  let a = document.documentElement.scrollTop, // 卷去高度
-    b = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight, document.body.offsetHeight, document.documentElement.offsetHeight, document.body.clientHeight, document.documentElement.clientHeight) - document.documentElement.clientHeight, // 整个网页高度 减去 可视高度
-    result = Math.round(a / b * 100), // 计算百分比
-    btn = document.querySelector("#go-up"); // 获取按钮
-
+  // 写阶段 2：更新百分比 / 回顶图标
   if (!btn || !btn.childNodes[0] || !btn.childNodes[1]) return; // pjax 换页中途可能不在
 
   if (result < 95) { // 如果阅读进度小于95% 就显示百分比
     if (!__pctTop && result === __pctLast) return; // 数字没变就别再写一遍 DOM
-    btn.childNodes[0].style.display = 'none'
-    btn.childNodes[1].style.display = 'block'
+    btn.childNodes[0].style.display = 'none';
+    btn.childNodes[1].style.display = 'block';
     btn.childNodes[1].innerHTML = result + '<span>%</span>';
     __pctLast = result;
     __pctTop = false;
   } else { // 如果大于95%就显示回到顶部图标
     if (__pctTop) return; // 已经切过回顶图标了
-    btn.childNodes[1].style.display = 'none'
-    btn.childNodes[0].style.display = 'block'
+    btn.childNodes[1].style.display = 'none';
+    btn.childNodes[0].style.display = 'block';
     __pctTop = true;
   }
 }

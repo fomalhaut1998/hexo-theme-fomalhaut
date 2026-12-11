@@ -81,7 +81,7 @@ window.__fomal = {
     "cursor.js": ["popupMenu", "CURSOR"],
     "ripple.js": ["FOMAL_RIPPLE"],
     "footer-time.js": ["createtime"],
-    "settings.js": ["createWinbox", "winboxNeedSize"],
+    "settings-lazy.js": ["toggleWinbox", "__loadSettingsPanel"],
     "voyager1.js": ["vgDist"],
     "holidays.js": ["isRestDay"]
   },

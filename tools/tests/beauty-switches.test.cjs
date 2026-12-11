@@ -16,7 +16,8 @@ function section(start, end) {
 const defaultsSource = section('var FONT_LIST =', '// 设置字体');
 const switchesSource = section('function syncInteractionControls()', '// 星空背景开关');
 const resetSource = section('function reset() {', '// 量一次');
-const panelSource = section('function createWinbox() {', 'function resetBg() {');
+// 2026-12-11: createWinbox 前置了 clearWinboxMaxStyle（残留样式清扫），切片从它开始
+const panelSource = section('function clearWinboxMaxStyle() {', 'function resetBg() {');
 
 function harness(saved = {}, panel = true) {
   const store = new Map(Object.entries(saved)), writes = [], calls = [], syncs = [], nodes = new Map(), classes = new Set();
@@ -36,11 +37,11 @@ function harness(saved = {}, panel = true) {
       return nodes.get(id);
     },
     createElement: node,
-    body: { appendChild() {} }, head: { appendChild() {} }
+    body: { appendChild() {}, querySelectorAll: function () { return []; } }, head: { appendChild() {} }
   };
   let panelHtml = '';
   const ctx = vm.createContext({ document, localStorage,
-    window: { addEventListener() {}, FOMAL_RIPPLE: { setEnabled: value => calls.push(['ripple', value]), syncControls: () => syncs.push(true) } },
+    window: { addEventListener() {}, removeEventListener() {}, FOMAL_RIPPLE: { setEnabled: value => calls.push(['ripple', value]), syncControls: () => syncs.push(true) } },
     setNekoEnabled: value => calls.push(['cat', value]), CURSOR: { setEnabled: value => calls.push(['cursor', value]) },
     setFont() {}, setCodeFont() {}, setColor() {}, themeColorMarkup() { return ""; }, syncThemeColorControls() {}, resetBg_() {}, changeLight() {}, startFps() {},
     appearanceFontMarkup() { return ""; }, appearanceBackgroundMarkup() { return ""; }, initAppearanceFonts() {}, initAppearanceBackgrounds() {},

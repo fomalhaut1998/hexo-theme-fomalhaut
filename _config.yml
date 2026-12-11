@@ -37,7 +37,8 @@ i18n_dir: :lang
 skip_render:
   - 'js/tag-map/*' # leaflet / proj4 第三方库原文件，原样复制，不做 Nunjucks 渲染
   - 'js/ai-chat.js' # AI 助手前端本体（含大段 CSS/JS 字面量），原样复制，不做 Nunjucks 渲染
-  - 'box/astronomy/voyager.html' # 旅行者号交互星图，是完整独立页面（自带样式与脚本），由 index.md 用 iframe 引入，原样复制
+  - 'box/astronomy/**' # 天文馆全屏独立页面（index.html + 自托管 Three.js WebGL 3D 引擎 + 图片资源），原样复制
+  - 'census-data.json' # 网站统计页静态数据快照，原样复制
 
 # Writing
 new_post_name: :year-:month-:day-:title.md # File name of new posts
@@ -294,6 +295,7 @@ magnet:
     - name: 数据库
       display_name: 数据库笔记
       icon: 🍨
+
     # - name: 演示
     #   display_name: 案例演示笔记
     #   icon: 🍥
